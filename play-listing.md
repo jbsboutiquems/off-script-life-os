@@ -79,7 +79,7 @@
 
 ## Data Safety section
 
-**Privacy policy:** [PUBLIC URL REQUIRED]
+**Privacy policy:** https://lifeosoffscript.vercel.app/privacy (verified live in Play Console, Nov 28, 2026)
 
 **Data encrypted in transit:** Yes (HTTPS).
 
