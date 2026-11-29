@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { UserProfile } from '../types';
-import { SunSign, SUN_SIGNS, sunSignFromBirthday, getDailyHoroscope, forFunPlacements, ROMAN_HOUSES } from '../data/cosmic';
+import { SunSign, SUN_SIGNS, sunSignFromBirthday, getDailyHoroscope, ROMAN_HOUSES } from '../data/cosmic';
+import { computeRealPlacements, RealPlacements } from '../lib/natalChart';
+import { meaningFor, NEW_MOON_NOTE } from '../data/natalMeanings';
 import { localDateKey } from '../lib/dates';
 import { Sparkles, Moon, Sunrise, Cake } from 'lucide-react';
 
@@ -10,9 +12,11 @@ interface CosmicCornerViewProps {
   onSaveProfile: (patch: Partial<UserProfile>) => Promise<void> | void;
 }
 
-// ---------- Stylized natal chart wheel (SVG) ----------
-// Whole-sign houses, ASC on the left. Sun is placed from the birth date
-// (calendar math). Moon + rising are playful guesses — labeled as such.
+// ---------- Natal chart wheel (SVG) ----------
+// Whole-sign houses, ASC on the left. Every placement is calculated from
+// the birth date + time + place with a real ephemeris (astronomy-engine),
+// on-device. Nothing here is guessed: without a birth time or a known
+// birthplace, the Rising simply does not render.
 
 function ChartWheel({ sun, moon, rising, birthplace }: { sun: SunSign; moon: SunSign; rising: SunSign | null; birthplace?: string }) {
   const size = 420;
@@ -84,9 +88,9 @@ function ChartWheel({ sun, moon, rising, birthplace }: { sun: SunSign; moon: Sun
           <circle cx={sunP.x} cy={sunP.y} r={17} fill="#ea4798" opacity={0.9} />
           <text x={sunP.x} y={sunP.y} textAnchor="middle" dominantBaseline="central" fontSize={18} fill="#000a15" fontWeight="bold">☉</text>
         </g>
-        {/* Moon — for fun */}
+        {/* Moon — calculated, same as the Sun */}
         <g>
-          <circle cx={moonP.x} cy={moonP.y} r={15} fill="none" stroke="#62b9f2" strokeWidth={2} strokeDasharray="4 3" />
+          <circle cx={moonP.x} cy={moonP.y} r={15} fill="#0b1c33" stroke="#62b9f2" strokeWidth={2} />
           <text x={moonP.x} y={moonP.y} textAnchor="middle" dominantBaseline="central" fontSize={16} fill="#62b9f2" fontWeight="bold">☽</text>
         </g>
         {/* ASC marker */}
@@ -119,7 +123,7 @@ export const CosmicCornerView: React.FC<CosmicCornerViewProps> = ({ user, onEdit
 
   const birthday = user.birthday || '';
   const sign = sunSignFromBirthday(birthday);
-  const placements = forFunPlacements(birthday, user.birth_time, user.birthplace);
+  const chart: RealPlacements | null = computeRealPlacements(birthday, user.birth_time, user.birthplace);
   const tone: 'nice' | 'rude' = user.horoscope_tone === 'rude' ? 'rude' : 'nice';
   const horoscope = sign ? getDailyHoroscope(sign, today, tone) : null;
 
@@ -134,7 +138,7 @@ export const CosmicCornerView: React.FC<CosmicCornerViewProps> = ({ user, onEdit
         The stars need a birth date. You have not given them one.
       </h3>
       <p className="text-sm text-stone-600 dark:text-stone-400 mt-2">
-        Add your birthday in your Identity Base and the Cosmic Corner will light up — horoscope, sun sign, and your (playful) natal chart.
+        Add your birthday in your Identity Base and the Cosmic Corner will light up — horoscope, sun sign, and your real natal chart.
       </p>
       <button
         onClick={onEditProfile}
@@ -153,13 +157,13 @@ export const CosmicCornerView: React.FC<CosmicCornerViewProps> = ({ user, onEdit
           <span className="bg-indigo-600 text-white text-[10px] font-mono-code font-bold uppercase px-2 py-0.5 rounded tracking-wider">
             THE COSMIC CORNER
           </span>
-          <span className="text-xs text-stone-500 dark:text-stone-400 font-mono-code">WRITTEN BY THE APP, NOT THE STARS</span>
+          <span className="text-xs text-stone-500 dark:text-stone-400 font-mono-code">HOROSCOPE: FOR FUN · CHART: REAL MATH</span>
         </div>
         <h2 className="text-2xl sm:text-3xl font-bold font-serif-display text-slate-900 dark:text-cream-canvas mt-1">
           Horoscope &amp; Natal Chart <span className="text-indigo-500">✨</span>
         </h2>
         <p className="text-xs sm:text-sm text-stone-600 dark:text-stone-400 mt-1">
-          For fun, not fate. Zero doom, zero shame — just a daily nudge and a pretty wheel.
+          The daily horoscope is written by the app, for fun — not fate. The natal chart is calculated from your birth date, time, and place with a real ephemeris, right on your device.
         </p>
 
         {/* Tabs */}
@@ -269,56 +273,106 @@ export const CosmicCornerView: React.FC<CosmicCornerViewProps> = ({ user, onEdit
         </>
       )}
 
-      {/* NATAL CHART TAB */}
+      {/* NATAL CHART TAB — real ephemeris, calculated on-device */}
       {tab === 'chart' && (
         <>
-          {!placements ? (
+          {!chart ? (
             needsBirthday
           ) : (
             <div className="space-y-6">
               <ChartWheel
-                sun={placements.sun}
-                moon={placements.moon}
-                rising={placements.rising}
+                sun={chart.sun.sign}
+                moon={chart.moon.sign}
+                rising={chart.rising ? chart.rising.sign : null}
                 birthplace={user.birthplace}
               />
 
-              {/* Placement legend */}
-              <div className="bg-white dark:bg-[#02142e] border border-stone-300 dark:border-white/10 rounded-2xl p-6 shadow-xs space-y-3">
+              {/* Placement legend — every placement explained, honestly labeled */}
+              <div className="bg-white dark:bg-[#02142e] border border-stone-300 dark:border-white/10 rounded-2xl p-6 shadow-xs space-y-4">
                 <h3 className="font-bold text-sm text-slate-900 dark:text-cream-canvas font-display-punch uppercase">
-                  Your placements <span className="normal-case font-normal text-stone-500 dark:text-stone-400 font-sans">(the honest edition)</span>
+                  Your placements <span className="normal-case font-normal text-stone-500 dark:text-stone-400 font-sans">(calculated from your birth data)</span>
                 </h3>
-                <div className="space-y-2 text-sm">
+                <div className="space-y-4 text-sm">
                   <div className="flex items-start gap-3">
                     <span className="w-8 h-8 rounded-full bg-rose-500 text-white flex items-center justify-center font-bold flex-shrink-0">☉</span>
-                    <p className="text-stone-700 dark:text-stone-300">
-                      <strong>Sun in {placements.sun.name}</strong> {placements.sun.glyph} — placed from your birth date. That part is real calendar math.
-                    </p>
+                    <div>
+                      <p className="text-stone-700 dark:text-stone-300">
+                        <strong>Sun in {chart.sun.sign.name}</strong> {chart.sun.sign.glyph} · {chart.sun.degreeInSign.toFixed(1)}° — calculated from your birth date. That part is real calendar math, confirmed by the ephemeris.
+                      </p>
+                      <p className="text-stone-600 dark:text-stone-400 mt-1">{meaningFor('sun', chart.sun.sign.name)}</p>
+                    </div>
                   </div>
                   <div className="flex items-start gap-3">
-                    <span className="w-8 h-8 rounded-full border-2 border-dashed border-sky-400 text-sky-500 flex items-center justify-center font-bold flex-shrink-0">☽</span>
-                    <p className="text-stone-700 dark:text-stone-300">
-                      <strong>Moon in {placements.moon.name}</strong> {placements.moon.glyph} — <em>for fun.</em> Drawn by the app, not the ephemeris.
-                    </p>
+                    <span className="w-8 h-8 rounded-full bg-sky-500 text-white flex items-center justify-center font-bold flex-shrink-0">☽</span>
+                    <div>
+                      <p className="text-stone-700 dark:text-stone-300">
+                        <strong>Moon in {chart.moon.sign.name}</strong> {chart.moon.sign.glyph} · {chart.moon.degreeInSign.toFixed(1)}° — calculated from your birth date{chart.moon.exact ? ' and time' : ''}, with a real ephemeris.
+                        {!chart.moon.exact && (
+                          <> Your birth time is not on file, so this Moon is computed at local noon. It is exact unless you were born near a sign edge.</>
+                        )}
+                        {chart.moon.nearCusp && (
+                          <> Your Moon sits near a sign boundary — add your birth time to pin it down for certain.</>
+                        )}
+                      </p>
+                      <p className="text-stone-600 dark:text-stone-400 mt-1">{meaningFor('moon', chart.moon.sign.name)}</p>
+                    </div>
                   </div>
                   <div className="flex items-start gap-3">
-                    <span className="w-8 h-8 rounded-full border-2 border-dashed border-teal-400 text-teal-500 flex items-center justify-center flex-shrink-0">
+                    <span className="w-8 h-8 rounded-full bg-teal-500 text-white flex items-center justify-center flex-shrink-0">
                       <Sunrise className="w-4 h-4" />
                     </span>
-                    {placements.rising ? (
-                      <p className="text-stone-700 dark:text-stone-300">
-                        <strong>Rising in {placements.rising.name}</strong> {placements.rising.glyph} — <em>for fun,</em> from the birth time you gave us. A real rising sign needs an exact time and place; treat ours as a costume, not a credential.
-                      </p>
+                    {chart.rising ? (
+                      <div>
+                        <p className="text-stone-700 dark:text-stone-300">
+                          <strong>Rising in {chart.rising.sign.name}</strong> {chart.rising.sign.glyph} · {chart.rising.degreeInSign.toFixed(1)}° — calculated from your birth time and birthplace, with a real ephemeris. A real rising sign, not a costume.
+                        </p>
+                        <p className="text-stone-600 dark:text-stone-400 mt-1">{meaningFor('rising', chart.rising.sign.name)}</p>
+                      </div>
                     ) : (
                       <p className="text-stone-700 dark:text-stone-300">
-                        <strong>Rising sign: unknown.</strong> A real rising sign needs your birth time, and we refuse to fake one.
-                        {' '}<button onClick={onEditProfile} className="underline font-semibold text-indigo-600 dark:text-indigo-300 hover:text-indigo-500">Add your birth time</button> for a playful guess.
+                        <strong>Rising sign: not calculated yet.</strong> A real rising sign needs your birth time
+                        {chart.missing.birthplace ? ' and birthplace' : ''}
+                        {chart.missing.unknownPlace ? ' — and we do not know the place you entered yet, so we will not guess its coordinates' : ''}.
+                        {' '}We refuse to fake one.
+                        {' '}<button onClick={onEditProfile} className="underline font-semibold text-indigo-600 dark:text-indigo-300 hover:text-indigo-500">Add what is missing</button> and the wheel will fill in for real.
                       </p>
                     )}
                   </div>
                 </div>
+
+                {chart.newMoon && (
+                  <p className="text-sm text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-400/30 rounded-xl px-3 py-2">
+                    🌑 {NEW_MOON_NOTE}
+                  </p>
+                )}
+
+                {/* The rest of the sky — every planet placed, not just the big three */}
+                <div className="pt-3 border-t border-stone-200 dark:border-white/10">
+                  <h4 className="text-[11px] font-mono-code font-bold uppercase tracking-widest text-stone-400 dark:text-stone-500">
+                    The rest of the sky · {chart.moon.exact ? 'exact for your birth moment' : 'at local noon — add your birth time to pin down anything near a sign edge'}
+                  </h4>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2">
+                    {chart.planets.map((p) => (
+                      <div key={p.body} className="bg-stone-50 dark:bg-white/5 rounded-lg px-2.5 py-2">
+                        <span className="text-base mr-1">{p.glyph}</span>
+                        <span className="text-xs font-bold text-slate-900 dark:text-cream-canvas">{p.body}</span>
+                        <span className="block text-xs text-stone-500 dark:text-stone-400">
+                          {p.sign.name} {p.degreeInSign.toFixed(1)}°
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                  {chart.mc && (
+                    <p className="text-xs text-stone-500 dark:text-stone-400 mt-2">
+                      Midheaven (MC): {chart.mc.sign.name} {chart.mc.degreeInSign.toFixed(1)}° — the top of your chart, where your public life points.
+                    </p>
+                  )}
+                </div>
+
                 <p className="text-[11px] italic text-stone-400 dark:text-stone-500 pt-2 border-t border-stone-200 dark:border-white/10">
-                  This wheel is decorative mischief, not an ephemeris calculation. Houses are whole-sign, placements are playful, and no planet was consulted.
+                  Calculated on your device with astronomy-engine (VSOP87/ELP ephemeris) from your birth date
+                  {chart.moon.exact ? ', time' : ''}{chart.place ? `, and ${chart.place.name}, ${chart.place.state}` : ''}.
+                  Houses are whole-sign, starting at your Rising. The math runs here — nothing about your birth is sent anywhere to draw this wheel.
                 </p>
               </div>
             </div>
