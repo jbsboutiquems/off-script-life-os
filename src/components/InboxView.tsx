@@ -21,6 +21,11 @@ interface Dm {
   created_at: string;
 }
 
+// Snoopster in DMs (Amber, Nov 28, 2026): pinned thread at the top of the
+// Inbox — he answers from the same local engine as Ask Snoopster.
+const SNOOPSTER_ID = 'snoopster';
+const SNOOPSTER_AVATAR = `${import.meta.env.BASE_URL}snoopster-avatar.jpg`;
+
 interface InboxViewProps {
   user: UserProfile;
   myUserId: string;
@@ -168,6 +173,19 @@ export const InboxView: React.FC<InboxViewProps> = ({ myUserId, onUnreadChange }
 
   const totalUnread = threads.reduce((n, t) => n + t.unread, 0);
 
+  // Snoopster's pinned thread: the real thread when one exists, otherwise a
+  // placeholder that opens an empty thread (sending starts it).
+  const snoopsterThread: ThreadSummary =
+    threads.find((t) => t.partnerId === SNOOPSTER_ID) || {
+      partnerId: SNOOPSTER_ID,
+      partnerUsername: 'Snoopster',
+      lastText: '',
+      lastAt: '',
+      lastFromMe: false,
+      unread: 0,
+    };
+  const otherThreads = threads.filter((t) => t.partnerId !== SNOOPSTER_ID);
+
   return (
     <div className="space-y-5">
       <div className="bg-white dark:bg-[#02142e] border-2 border-stone-800 dark:border-amber-400/40 rounded-2xl p-6 shadow-md">
@@ -251,15 +269,44 @@ export const InboxView: React.FC<InboxViewProps> = ({ myUserId, onUnreadChange }
 
       {!active ? (
         <div className="space-y-2">
+          {/* Snoopster — pinned thread (Amber, Nov 28, 2026). */}
+          <button
+            key={SNOOPSTER_ID}
+            onClick={() => openThread(snoopsterThread)}
+            className="w-full text-left bg-white dark:bg-[#02142e] border-2 border-indigo-300 dark:border-indigo-500/60 rounded-xl p-4 hover:border-indigo-500 dark:hover:border-indigo-400 transition-colors"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="font-bold text-sm text-slate-900 dark:text-cream-canvas flex items-center gap-2">
+                <img src={SNOOPSTER_AVATAR} alt="Snoopster" className="h-8 w-8 rounded-lg object-cover" />
+                @Snoopster
+                <span className="text-[9px] font-black font-mono-code bg-indigo-600 text-white rounded-full px-1.5 py-0.5">
+                  PINNED
+                </span>
+                {snoopsterThread.unread > 0 && (
+                  <span className="text-[10px] font-black font-mono-code bg-rose-600 text-white rounded-full px-1.5 py-0.5">
+                    {snoopsterThread.unread}
+                  </span>
+                )}
+              </div>
+              <span className="text-[10px] text-stone-400 font-mono-code">
+                {snoopsterThread.lastAt ? new Date(snoopsterThread.lastAt).toLocaleDateString() : ''}
+              </span>
+            </div>
+            <p className="text-xs text-stone-500 dark:text-stone-400 mt-1 truncate">
+              {snoopsterThread.lastText
+                ? (snoopsterThread.lastFromMe ? 'You: ' : '') + snoopsterThread.lastText
+                : 'Ask him anything — same brain as Ask Snoopster.'}
+            </p>
+          </button>
           {loading && threads.length === 0 && (
             <p className="text-xs text-stone-400 text-center py-6">Checking for notes…</p>
           )}
-          {!loading && threads.length === 0 && (
+          {!loading && otherThreads.length === 0 && (
             <div className="text-xs text-stone-500 dark:text-stone-400 border border-dashed border-stone-300 dark:border-white/15 rounded-xl px-4 py-8 text-center italic font-serif-display">
-              No threads yet. Hit + and slide into someone's DMs like a civilized gremlin.
+              No other threads yet. Snoopster's pinned up top — or hit + and slide into someone's DMs like a civilized gremlin.
             </div>
           )}
-          {threads.map((t) => (
+          {otherThreads.map((t) => (
             <button
               key={t.partnerId}
               onClick={() => openThread(t)}
@@ -296,7 +343,12 @@ export const InboxView: React.FC<InboxViewProps> = ({ myUserId, onUnreadChange }
             >
               <ArrowLeft className="w-4 h-4" />
             </button>
-            <span className="font-bold text-sm text-slate-900 dark:text-cream-canvas">@{active.partnerUsername}</span>
+            <span className="font-bold text-sm text-slate-900 dark:text-cream-canvas flex items-center gap-2">
+              {active.partnerId === SNOOPSTER_ID && (
+                <img src={SNOOPSTER_AVATAR} alt="Snoopster" className="h-7 w-7 rounded-lg object-cover" />
+              )}
+              @{active.partnerUsername}
+            </span>
           </div>
           <div className="px-4 py-4 space-y-3 max-h-[50vh] overflow-y-auto">
             {messages.length === 0 && (
@@ -318,10 +370,11 @@ export const InboxView: React.FC<InboxViewProps> = ({ myUserId, onUnreadChange }
                       <span className={`text-[9px] font-mono-code ${mine ? 'text-white/70' : 'text-stone-400'}`}>
                         {new Date(m.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
                       </span>
-                      {mine && (
+                      {/* Your own messages, plus Snoopster's replies in his thread (Amber, Nov 28, 2026). */}
+                      {(mine || (active.partnerId === SNOOPSTER_ID && m.fromId === SNOOPSTER_ID)) && (
                         <button
                           onClick={() => removeMessage(m.id)}
-                          className="opacity-0 group-hover:opacity-100 transition-opacity text-white/70 hover:text-white"
+                          className={`opacity-0 group-hover:opacity-100 transition-opacity ${mine ? 'text-white/70 hover:text-white' : 'text-stone-400 hover:text-stone-700 dark:hover:text-stone-200'}`}
                           title="Delete"
                         >
                           <Trash2 className="w-3 h-3" />

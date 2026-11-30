@@ -582,6 +582,25 @@ function saveData(data: DataStore) {
 
 let db = loadData();
 
+// Snoopster in DMs (Amber, Nov 28, 2026): a bot account so users can DM him.
+// Not a login — no password hash, nobody can sign in as him. Created at boot
+// if absent; excluded from directory search (he shows up as a pinned thread
+// in the Inbox instead).
+function ensureSnoopsterAccount(): void {
+  if (!db.accounts.some((a) => a.id === "snoopster")) {
+    db.accounts.push({
+      id: "snoopster",
+      username: "Snoopster",
+      usernameKey: "snoopster",
+      passwordHash: "",
+      recoveryHash: "",
+      created_at: new Date().toISOString(),
+    });
+    saveData(db);
+  }
+}
+ensureSnoopsterAccount();
+
 // ================= AUTH =================
 
 const SCRYPT_N = 16384, SCRYPT_R = 8, SCRYPT_P = 1;
@@ -2510,7 +2529,7 @@ app.get("/api/users/directory", requireAuth, (req, res) => {
   res.json(
     db.accounts
       .filter((a) => {
-        if (a.id === ar.userId || a.id === "legacy") return false;
+        if (a.id === ar.userId || a.id === "legacy" || a.id === "snoopster") return false;
         if (!a.username.toLowerCase().includes(q)) return false;
         // Only real, usable accounts: password set, or OAuth/email linked.
         return a.passwordHash !== "" || !!a.googleId || !!a.facebookId || !!a.email;
@@ -2689,6 +2708,31 @@ app.post("/api/inbox/messages", requireAuth, (req, res) => {
   db.dmMessages = db.dmMessages || [];
   db.dmMessages.push(msg);
   notifyUser(toId, ar.userId, "dm", `${msg.fromUsername} sent you a DM.`, msg.id);
+  // Snoopster in DMs (Amber, Nov 28, 2026): DMing Snoopster gets an auto-reply
+  // from the same local engine as Ask Snoopster — same intents, same memory
+  // (the turn lands in the user's snoopsterHistory). Same AI-consent gate as
+  // /api/snoopster/chat: no consent → no auto-reply. A reply failure never
+  // fails the user's send; the reply arrives on the next poll, like any DM.
+  if (toId === "snoopster" && aiConsentGranted(req)) {
+    try {
+      const { reply } = answerLocalSnoopster(text, buildLocalSnoopsterContext(ar.ud));
+      const replyMsg: DmMessage = {
+        id: `dm_${Date.now().toString(36)}_${crypto.randomBytes(4).toString("hex")}`,
+        fromId: "snoopster",
+        fromUsername: "Snoopster",
+        toId: ar.userId,
+        toUsername: sender?.username || "anonymous",
+        text: reply,
+        created_at: new Date().toISOString(),
+      };
+      db.dmMessages.push(replyMsg);
+      const history = Array.isArray(ar.ud.snoopsterHistory) ? ar.ud.snoopsterHistory : (ar.ud.snoopsterHistory = []);
+      history.push({ at: new Date().toISOString(), user: text, snoopster: reply });
+      if (history.length > SNOOPSTER_HISTORY_MAX_STORED) history.splice(0, history.length - SNOOPSTER_HISTORY_MAX_STORED);
+    } catch (e) {
+      console.error("[snoopster-dm] auto-reply failed", e);
+    }
+  }
   saveData(db);
   res.json(msg);
 });
@@ -2697,7 +2741,10 @@ app.delete("/api/inbox/messages/:id", requireAuth, (req, res) => {
   const ar = req as AuthedRequest;
   const idx = (db.dmMessages || []).findIndex((m) => m.id === req.params.id);
   if (idx === -1) return res.status(404).json({ error: "Message not found." });
-  if (db.dmMessages[idx].fromId !== ar.userId) {
+  // Snoopster in DMs (Amber, Nov 28, 2026): you can also delete Snoopster's
+  // replies inside his own DM thread.
+  const isSnoopsterReply = db.dmMessages[idx].fromId === "snoopster" && db.dmMessages[idx].toId === ar.userId;
+  if (db.dmMessages[idx].fromId !== ar.userId && !isSnoopsterReply) {
     return res.status(403).json({ error: "You can only delete messages you sent." });
   }
   db.dmMessages.splice(idx, 1);
