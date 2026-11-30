@@ -1,11 +1,11 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { BookOpen, Megaphone, Inbox, Sparkles, MapPin, Menu, X } from 'lucide-react';
+import { BookOpen, Megaphone, Inbox, Sparkles, MapPin, Menu, X, Home } from 'lucide-react';
 import { FIELD_ENABLED } from '../lib/fieldStaging';
 
 // Snoopster's face — same avatar as the chat screen.
 const SNOOPSTER_AVATAR = `${import.meta.env.BASE_URL}snoopster-avatar.jpg`;
 
-export type FolderSection = 'daily' | 'wall' | 'dms' | 'snoopster' | 'field';
+export type FolderSection = 'daily' | 'wall' | 'dms' | 'snoopster' | 'field' | 'world';
 
 interface FolderTabsProps {
   activeSection: FolderSection;
@@ -25,6 +25,7 @@ const FOLDERS: { id: FolderSection; label: string; icon: React.ComponentType<{ c
   { id: 'dms', label: 'DMs', icon: Inbox },
   { id: 'snoopster', label: 'Snoopster', icon: Sparkles, avatar: SNOOPSTER_AVATAR },
   { id: 'field', label: 'Field', icon: MapPin },
+  { id: 'world', label: 'World', icon: Home },
 ];
 
 /**

@@ -12,9 +12,12 @@ import { NotificationBell } from './components/NotificationBell';
 // the dashboard/auth shell. Field stays eager (untouched by this pass);
 // every other door splits into its own chunk, fetched when opened.
 // (World views removed 2026-11-25 per Amber — doors removed, Clubhouse
-// is a standalone Horizon game, separate from the app.)
+// is a standalone Horizon game, separate from the app. The 2D OS hub
+// returns 2026-11-30 per Amber, Largest scope: an in-app original,
+// not the removed 3D world and not a Horizon copy.)
 // No copy or behaviour changes — Suspense fallbacks are blank while a
 // chunk loads.
+const OsHubView = lazy(() => import('./components/OsHubView').then((m) => ({ default: m.OsHubView })));
 const CommunityView = lazy(() => import('./components/CommunityView').then((m) => ({ default: m.CommunityView })));
 const ExpansionsView = lazy(() => import('./components/ExpansionsView').then((m) => ({ default: m.ExpansionsView })));
 const FaqView = lazy(() => import('./components/FaqView').then((m) => ({ default: m.FaqView })));
@@ -749,15 +752,16 @@ export default function App() {
   };
 
   // Folder-tab navigation: core sections as planner dividers.
-  // Field hidden 2026-11-13 per Amber (FIELD_ENABLED=false) — a stale
-  // 'field' tab falls through to 'daily' instead of a hidden tab.
-  // World doors removed 2026-11-25 per Amber — the Clubhouse/world is a
-  // standalone Horizon game, separate from the app; no world tab remains.
+  // Field restored 2026-11-30 per Amber (FIELD_ENABLED=true) as part of
+  // the OS hub; a stale 'field' tab falls through to 'daily' if the flag
+  // is ever off again. The OS hub returns 2026-11-30 (Largest scope) as
+  // its own 2D in-app version — not the 3D world removed 2026-11-25.
   const activeSection: FolderSection =
     activeTab === 'wall' ? 'wall'
     : activeTab === 'inbox' ? 'dms'
     : activeTab === 'diagnostic' ? 'snoopster'
     : activeTab === 'field' && FIELD_ENABLED ? 'field'
+    : activeTab === 'world' ? 'world'
     : 'daily';
 
   const handleSelectSection = (s: FolderSection) => {
@@ -766,6 +770,7 @@ export default function App() {
       : s === 'dms' ? 'inbox'
       : s === 'snoopster' ? 'diagnostic'
       : s === 'field' ? (FIELD_ENABLED ? 'field' : 'dashboard')
+      : s === 'world' ? 'world'
       : 'dashboard',
     );
   };
@@ -1169,6 +1174,14 @@ export default function App() {
 
           {activeTab === 'field' && FIELD_ENABLED && (
             <FieldView />
+          )}
+
+          {activeTab === 'world' && (
+            <OsHubView
+              user={user}
+              onNavigate={onOpenDashboardDoor}
+              onSaveProfile={handleSaveProfile}
+            />
           )}
 
           {activeTab === 'wall' && (
