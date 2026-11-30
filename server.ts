@@ -2536,6 +2536,62 @@ app.get("/api/public/stats", (_req, res) => {
   res.json({ accountCount: db.accounts.length });
 });
 
+// Free December signup (Amber, Nov 29, 2026): the Vercel signup page posts the
+// visitor's email here. Mode "record" just captures the lead; mode "email"
+// also sends the December PDF download link via the app's Gmail sender.
+// Public by design (it's a lead magnet), so it has its own rate limits:
+// max 10 requests per IP per hour, max 1 email per address per hour.
+const freeDecHits = new Map<string, number[]>();
+const freeDecSent = new Map<string, number>();
+function freeDecAllowed(ip: string, email: string, mode: string): boolean {
+  const now = Date.now();
+  const hits = (freeDecHits.get(ip) || []).filter((t) => now - t < 3600_000);
+  if (hits.length >= 10) return false;
+  hits.push(now);
+  freeDecHits.set(ip, hits);
+  if (mode === "email") {
+    const last = freeDecSent.get(email.toLowerCase()) || 0;
+    if (now - last < 3600_000) return false;
+    freeDecSent.set(email.toLowerCase(), now);
+  }
+  return true;
+}
+app.post("/api/free-december/email", express.json(), async (req, res) => {
+  const email = String(req.body?.email || "").trim().toLowerCase();
+  const mode = String(req.body?.mode || "");
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({ ok: false, error: "email_required" });
+  }
+  if (mode !== "record" && mode !== "email") {
+    return res.status(400).json({ ok: false, error: "mode_required" });
+  }
+  const ip = String(req.ip || req.socket?.remoteAddress || "unknown");
+  if (!freeDecAllowed(ip, email, mode)) {
+    return res.status(429).json({ ok: false, error: "rate_limited" });
+  }
+  // Record the lead.
+  const leads = ((db as any).freeDecemberLeads ??= []) as Array<{ email: string; mode: string; at: string }>;
+  if (!leads.some((l) => l.email === email)) {
+    leads.push({ email, mode, at: new Date().toISOString() });
+    saveData(db);
+  }
+  if (mode === "email") {
+    const link = "https://lifeosoffscript.vercel.app/downloads/december-2026-standalone.pdf";
+    try {
+      await sendMail({
+        to: email,
+        subject: "Your free December 2026 planner — Life OS: Off*Script",
+        text: `Hi,\n\nHere is your free December 2026 planner — The Art of Ending Well.\n\nDownload it here: ${link}\n\nWord: FINISH. Theme: RECKLESS. 31 days to finish the year on purpose.\n\nWhen you're ready, January 2027 is $15 at https://lifeosoffscript.myshopify.com\n\nBoredom = Death.\n— Amber, Life OS: Off*Script`,
+        html: `<p>Hi,</p><p>Here is your free December 2026 planner — <strong>The Art of Ending Well</strong>.</p><p><a href="${link}">Download December 2026 (PDF)</a></p><p>Word: FINISH. Theme: RECKLESS. 31 days to finish the year on purpose.</p><p>When you're ready, January 2027 is $15 at <a href="https://lifeosoffscript.myshopify.com">lifeosoffscript.myshopify.com</a></p><p>Boredom = Death.<br>— Amber, Life OS: Off*Script</p>`,
+      });
+    } catch (e) {
+      console.error("[free-december] send failed", e);
+      return res.status(502).json({ ok: false, error: "send_failed" });
+    }
+  }
+  return res.json({ ok: true });
+});
+
 /**
  * Admin-only account count (2026-11-01, staged for Amber's review).
  * Returns ONLY a count — no usernames, emails, ids, or password data.
