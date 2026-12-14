@@ -2,7 +2,7 @@ import React from 'react';
 import { getHolidayForDate } from '../data/holidays';
 import { localDateKey } from '../lib/dates';
 import { arcDay, colorLevel, type OsState } from './osState';
-import { AvatarFigure } from './AvatarCreator';
+import { AvatarBackdrop, AvatarFigure } from './AvatarCreator';
 
 export type Resident = 'snoopster' | 'ambo' | 'jb' | 'leia';
 
@@ -42,7 +42,12 @@ export const OsYard: React.FC<{ state: OsState; onResident: (r: Resident) => voi
       <div className="flex items-end justify-center gap-4 px-4 pt-3 bg-[#fdf6ec] dark:bg-[#02142e]">
         <button onClick={onAvatar} aria-label="Open the changing station to change your look"
           className="group flex flex-col items-center hover:-translate-y-0.5 transition-transform">
-          <AvatarFigure look={state.avatar} equipped={state.equippedItem} size={74} />
+          <span className="relative block rounded-2xl overflow-hidden border-2 border-stone-800/60 px-3 pt-2">
+            <AvatarBackdrop background={state.avatar.background ?? 'gradient'} className="absolute inset-0 w-full h-full" />
+            <span className="relative block">
+              <AvatarFigure look={state.avatar} equipped={state.equippedItem} size={74} />
+            </span>
+          </span>
           <span className="text-[11px] font-mono-code font-bold uppercase text-[#f01457] group-hover:underline">That's you · tap to change your look</span>
         </button>
       </div>

@@ -19,6 +19,12 @@ export type BodyShape = 'slim' | 'regular' | 'broad';
 /** Male / female / neutral designs (Amber, Dec 14 2026). */
 export type AvatarDesign = 'female' | 'male' | 'neutral';
 export type FacialHair = 'none' | 'beard' | 'mustache' | 'goatee';
+/** Lanyards from Amber's real closet (Dec 14 2026 photo scan). */
+export type Lanyard = 'none' | 'black' | 'yellow';
+/** "Behind back" background scenes (Amber, Dec 14 2026). */
+export type AvatarBackground =
+  | 'gradient' | 'wood-couch' | 'closet-room' | 'wood-kitchen' | 'workshop'
+  | 'waiting-room' | 'car' | 'trees' | 'teal-wall' | 'cabin-porch';
 
 export interface AvatarLook {
   design: AvatarDesign;
@@ -33,6 +39,13 @@ export interface AvatarLook {
   bottomColor: string;
   accessory: Accessory;
   body: BodyShape;
+  /** "From your closet" piece ids (Amber's real clothing, Dec 14 2026
+   *  Google Photos scan). Null = generic stock. Fitted per design. */
+  closetTop: string | null;
+  closetBottom: string | null;
+  lanyard: Lanyard;
+  /** Background scene behind the avatar (creator + yard portrait). */
+  background: AvatarBackground;
 }
 
 /** Default = Ambo: pink messy bun with teal streaks. */
@@ -49,7 +62,61 @@ export const DEFAULT_LOOK: AvatarLook = {
   bottomColor: '#007d7a',
   accessory: 'none',
   body: 'regular',
+  closetTop: null,
+  closetBottom: null,
+  lanyard: 'none',
+  background: 'gradient',
 };
+
+/**
+ * "From your closet" — Amber's real signature clothing, stocked Dec 14
+ * 2026 from a read-only Google Photos scan of her accounts (her ask:
+ * scan for unique clothing + "behind back" options). Normal clothing,
+ * available to every design, cut to each design's silhouette like the
+ * earnables. The AI "glance" fantasy dresses were deliberately NOT
+ * stocked — unconfirmed by Amber.
+ */
+export interface ClosetPiece {
+  id: string;
+  name: string;
+  slot: 'top' | 'bottom' | 'lanyard';
+  /** Base garment shape for tops. */
+  shape?: 'hoodie' | 'tank' | 'tee' | 'sweater' | 'cowl' | 'cardigan' | 'longsleeve';
+  color: string;
+}
+export const CLOSET_PIECES: ClosetPiece[] = [
+  { id: 'rebel-hoodie', name: 'REBEL STATE hoodie', slot: 'top', shape: 'hoodie', color: '#0f766e' },
+  { id: 'pink-tank', name: 'Pink tank', slot: 'top', shape: 'tank', color: '#f472b6' },
+  { id: 'green-sweater', name: 'Dark green knit sweater', slot: 'top', shape: 'sweater', color: '#14532d' },
+  { id: 'blue-graphic-tee', name: 'Blue graphic tee', slot: 'top', shape: 'tee', color: '#2563eb' },
+  { id: 'rust-smile-tank', name: 'Rust "Smile" tank', slot: 'top', shape: 'tank', color: '#c2410c' },
+  { id: 'magenta-tee', name: 'Magenta tee', slot: 'top', shape: 'tee', color: '#c026d3' },
+  { id: 'lightblue-hoodie', name: 'Light-blue hoodie', slot: 'top', shape: 'hoodie', color: '#7dd3fc' },
+  { id: 'black-band-tee', name: 'Black band tee', slot: 'top', shape: 'tee', color: '#1c1917' },
+  { id: 'pink-cowl', name: 'Pink cowl-neck top', slot: 'top', shape: 'cowl', color: '#ec4899' },
+  { id: 'grey-cardigan', name: 'Grey cardigan', slot: 'top', shape: 'cardigan', color: '#78716c' },
+  { id: 'red-hoodie', name: 'Red hoodie', slot: 'top', shape: 'hoodie', color: '#dc2626' },
+  { id: 'snoopys-closet', name: "SNOOPY'S CLOSET long-sleeve", slot: 'top', shape: 'longsleeve', color: '#1c1917' },
+  { id: 'geometric-leggings', name: 'Geometric leggings', slot: 'bottom', color: '#1c1917' },
+  { id: 'black-lanyard', name: 'Black lanyard', slot: 'lanyard', color: '#1c1917' },
+  { id: 'yellow-lanyard', name: 'Yellow lanyard', slot: 'lanyard', color: '#facc15' },
+];
+export const closetPiece = (id: string | null | undefined): ClosetPiece | undefined =>
+  CLOSET_PIECES.find((p) => p.id === id);
+
+/** Background scenes from the same scan — flat scenes, not photos. */
+export const BACKGROUNDS: { id: AvatarBackground; name: string }[] = [
+  { id: 'gradient', name: 'Life OS pink/teal' },
+  { id: 'wood-couch', name: 'Wood wall + couch' },
+  { id: 'closet-room', name: 'Closet room' },
+  { id: 'wood-kitchen', name: 'Wood-panel kitchen' },
+  { id: 'workshop', name: 'Workshop shelves' },
+  { id: 'waiting-room', name: 'Waiting room' },
+  { id: 'car', name: 'Car interior' },
+  { id: 'trees', name: 'Green trees' },
+  { id: 'teal-wall', name: 'Teal wall' },
+  { id: 'cabin-porch', name: 'Cabin porch lights' },
+];
 
 export const EARNED_ITEMS: { id: string; name: string; hint: string; mark: string }[] = [
   { id: 'jasons-shirt', name: "Jason's shirt", hint: 'Earned from JB', mark: '?' },
@@ -84,6 +151,10 @@ export function randomLook(design: AvatarDesign = 'female'): AvatarLook {
     bottomColor: pick(CLOTH_COLORS),
     accessory: pick(['none', 'cap', 'glasses', 'star-glasses'] as const),
     body: pick(['slim', 'regular', 'broad'] as const),
+    closetTop: null,
+    closetBottom: null,
+    lanyard: 'none',
+    background: 'gradient',
   };
 }
 
@@ -118,6 +189,156 @@ export const ITEM_FIT: Record<AvatarDesign, ItemFit> = {
   neutral: { neckW: 9,  collarH: 6, sleeveW: 9.5, hoodW: 13.5, hoodDrop: 7.5, capeFlare: 11, cloakFlare: 13, emblem: 1 },
 };
 
+/**
+ * Flat "behind back" background scene (Amber, Dec 14 2026) — simple
+ * SVG scenes from her real spaces, not photos. Fills its container;
+ * the avatar figure draws over it.
+ */
+export const AvatarBackdrop: React.FC<{ background?: AvatarBackground; className?: string }> = ({ background = 'gradient', className }) => {
+  const planks = (base: string, line: string) => (
+    <>
+      <rect width="120" height="170" fill={base} />
+      {[15, 30, 45, 60, 75, 90, 105].map((x) => <line key={x} x1={x} y1={0} x2={x} y2={170} stroke={line} strokeWidth={1.6} />)}
+    </>
+  );
+  return (
+    <svg viewBox="0 0 120 170" preserveAspectRatio="xMidYMid slice" className={className} aria-hidden>
+      {background === 'gradient' && (
+        <>
+          <defs><linearGradient id="os-bg-grad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#fdf6ec" /><stop offset="70%" stopColor="#fde7f0" /><stop offset="100%" stopColor="#d9f2f1" />
+          </linearGradient></defs>
+          <rect width="120" height="170" fill="url(#os-bg-grad)" />
+          <text x={8} y={34} fontSize={26} fontWeight="900" fill="#f01457" opacity={0.35}>*</text>
+          <text x={92} y={58} fontSize={22} fontWeight="900" fill="#007d7a" opacity={0.35}>*</text>
+        </>
+      )}
+      {background === 'wood-couch' && (
+        <>
+          {planks('#8a5a33', '#6f4525')}
+          <rect y={118} width="120" height="52" fill="#5b3a22" />
+          <rect x={4} y={104} width={112} height={30} rx={9} fill="#7c4a2d" />
+          <rect x={4} y={128} width={112} height={26} rx={7} fill="#6b3f24" />
+          <line x1={60} y1={106} x2={60} y2={152} stroke="#59331c" strokeWidth={2.5} />
+        </>
+      )}
+      {background === 'closet-room' && (
+        <>
+          <rect width="120" height="170" fill="#f3e8d8" />
+          <rect y={150} width="120" height="20" fill="#cbb491" />
+          {[0, 88].map((x) => (
+            <g key={x}>
+              <rect x={x + 2} y={18} width={30} height={132} fill="#e7d7bd" />
+              <line x1={x + 4} y1={30} x2={x + 30} y2={30} stroke="#78716c" strokeWidth={2.5} />
+              {['#f01457', '#007d7a', '#1c1917', '#f59e0b', '#2563eb'].map((c, i) => (
+                <path key={c} d={`M${x + 6 + i * 5} 30 l3 5 v34 h-6 v-34 Z`} fill={c} />
+              ))}
+              <line x1={x + 4} y1={86} x2={x + 30} y2={86} stroke="#78716c" strokeWidth={2.5} />
+              {['#6d28d9', '#dc2626', '#16a34a', '#ec4899'].map((c, i) => (
+                <rect key={c} x={x + 5 + i * 7} y={88} width={6} height={30} fill={c} />
+              ))}
+            </g>
+          ))}
+        </>
+      )}
+      {background === 'wood-kitchen' && (
+        <>
+          {planks('#a97c50', '#8a6238')}
+          <rect x={2} y={16} width={34} height={44} fill="#7c4a2d" /><rect x={84} y={16} width={34} height={44} fill="#7c4a2d" />
+          <rect x={6} y={20} width={26} height={36} fill="#96603a" /><rect x={88} y={20} width={26} height={36} fill="#96603a" />
+          <rect y={112} width="120" height={10} fill="#d6c3a3" />
+          <rect y={122} width="120" height="48" fill="#7c4a2d" />
+          {[8, 42, 76].map((x) => <rect key={x} x={x} y={128} width={30} height={36} fill="#96603a" />)}
+        </>
+      )}
+      {background === 'workshop' && (
+        <>
+          <rect width="120" height="170" fill="#e8e0d0" />
+          {[26, 62, 98].map((y) => (
+            <g key={y}>
+              <rect x={2} y={y + 22} width={116} height={5} fill="#8a5a33" />
+              {[6, 30, 54, 78, 98].map((x, i) => (
+                <rect key={x} x={x} y={y + (i % 2) * 4} width={16} height={22 - (i % 2) * 4} fill={['#b45309', '#007d7a', '#78716c', '#f01457', '#2563eb'][i]} />
+              ))}
+            </g>
+          ))}
+          <rect y={146} width="120" height="24" fill="#a97c50" />
+        </>
+      )}
+      {background === 'waiting-room' && (
+        <>
+          <rect width="120" height="170" fill="#d8e8cf" />
+          <rect y={128} width="120" height="42" fill="#b9cdb0" />
+          <rect x={44} y={18} width={32} height={24} fill="#f5f5f4" stroke="#94a98c" strokeWidth={2} />
+          {[2, 92].map((x) => (
+            <g key={x} fill="#facc15">
+              <rect x={x} y={104} width={26} height={30} rx={4} />
+              <rect x={x} y={130} width={26} height={9} rx={3} fill="#eab308" />
+              <rect x={x + 3} y={139} width={4} height={18} fill="#78716c" />
+              <rect x={x + 19} y={139} width={4} height={18} fill="#78716c" />
+            </g>
+          ))}
+        </>
+      )}
+      {background === 'car' && (
+        <>
+          <rect width="120" height="170" fill="#334155" />
+          <path d="M8 66 Q14 14 60 12 Q106 14 112 66 L104 74 L16 74 Z" fill="#bae6fd" />
+          <circle cx={92} cy={30} r={8} fill="#fef08a" />
+          <rect x={52} y={16} width={16} height={9} rx={2} fill="#1e293b" />
+          <rect y={74} width="120" height="22" fill="#1e293b" />
+          <rect x={0} y={96} width={38} height={74} rx={8} fill="#475569" />
+          <rect x={82} y={96} width={38} height={74} rx={8} fill="#475569" />
+          <circle cx={98} cy={104} r={13} fill="none" stroke="#0f172a" strokeWidth={4} />
+        </>
+      )}
+      {background === 'trees' && (
+        <>
+          <rect width="120" height="170" fill="#bae6fd" />
+          <rect y={132} width="120" height="38" fill="#4ade80" />
+          {[12, 38, 84, 106].map((x, i) => (
+            <g key={x}>
+              <rect x={x - 3} y={74 + (i % 2) * 10} width={7} height={66} fill="#7c4a2d" />
+              <circle cx={x} cy={52 + (i % 2) * 10} r={24 - (i % 2) * 4} fill={i % 2 ? '#16a34a' : '#22c55e'} />
+              <circle cx={x - 14} cy={66 + (i % 2) * 10} r={15} fill="#15803d" />
+              <circle cx={x + 14} cy={66 + (i % 2) * 10} r={15} fill="#16a34a" />
+            </g>
+          ))}
+        </>
+      )}
+      {background === 'teal-wall' && (
+        <>
+          <rect width="120" height="170" fill="#0f766e" />
+          <rect y={140} width="120" height="30" fill="#115e59" />
+          <rect y={136} width="120" height="5" fill="#f5f5f4" />
+          <rect x={6} y={22} width={26} height={34} fill="#fde7f0" stroke="#f5f5f4" strokeWidth={3} />
+          <text x={13} y={48} fontSize={22} fontWeight="900" fill="#f01457">*</text>
+          <rect x={90} y={30} width={22} height={26} fill="#d9f2f1" stroke="#f5f5f4" strokeWidth={3} />
+          <text x={96} y={50} fontSize={16} fontWeight="900" fill="#007d7a">?</text>
+        </>
+      )}
+      {background === 'cabin-porch' && (
+        <>
+          {planks('#6f4525', '#59331c')}
+          <path d="M0 18 Q30 44 60 30 Q90 16 120 36" fill="none" stroke="#1c1917" strokeWidth={1.6} />
+          {[8, 26, 44, 62, 80, 98, 114].map((x, i) => (
+            <circle key={x} cx={x} cy={26 + Math.sin(i * 1.4) * 7} r={3.4} fill={['#fde68a', '#f9a8d4', '#5eead4'][i % 3]} />
+          ))}
+          <rect y={140} width="120" height="30" fill="#59331c" />
+          {[8, 26, 88, 104].map((x, i) => (
+            <g key={x}>
+              <rect x={x} y={146} width={12} height={14} fill="#b45309" />
+              <circle cx={x + 3} cy={142} r={4.5} fill={i % 2 ? '#f01457' : '#f472b6'} />
+              <circle cx={x + 9} cy={140} r={4} fill="#facc15" />
+              <circle cx={x + 6} cy={146} r={4} fill="#22c55e" />
+            </g>
+          ))}
+        </>
+      )}
+    </svg>
+  );
+};
+
 /** The flat player figure. Equipped earned item draws over the look,
  *  cut to the avatar's design (see ITEM_FIT). */
 export const AvatarFigure: React.FC<{ look: AvatarLook; equipped?: string | null; size?: number }> = ({ look, equipped, size = 160 }) => {
@@ -133,8 +354,16 @@ export const AvatarFigure: React.FC<{ look: AvatarLook; equipped?: string | null
   const torsoW = shoulderW;
   const cloak = equipped === 'optimizers-cloak';
   const cape = equipped === 'leias-cape';
-  const topColor = equipped === 'jasons-shirt' ? '#dc2626' : equipped === 'ambers-hoodie' ? '#f01457' : look.topColor;
-  const topStyle = equipped === 'ambers-hoodie' ? 'hoodie' : equipped === 'jasons-shirt' ? 'tee' : look.topStyle;
+  // Closet piece (Amber's real clothing) overrides generic stock, cut
+  // to the same design silhouette; an earned top worn over it wins.
+  const closetTop = (equipped === 'jasons-shirt' || equipped === 'ambers-hoodie')
+    ? undefined : closetPiece(look.closetTop);
+  const leggings = look.closetBottom === 'geometric-leggings';
+  const topColor = equipped === 'jasons-shirt' ? '#dc2626' : equipped === 'ambers-hoodie' ? '#f01457' : closetTop?.color ?? look.topColor;
+  const topStyle = equipped === 'ambers-hoodie' ? 'hoodie' : equipped === 'jasons-shirt' ? 'tee'
+    : closetTop ? (closetTop.shape === 'hoodie' ? 'hoodie' : closetTop.shape === 'tank' ? 'tank' : 'tee')
+    : look.topStyle;
+  const longSleeve = closetTop?.shape === 'sweater' || closetTop?.shape === 'cardigan' || closetTop?.shape === 'longsleeve';
   return (
     <svg viewBox="0 0 120 170" width={size} height={size * (170 / 120)} role="img" aria-label="Your OS avatar" className="select-none">
       {/* cape / cloak behind body — drape follows the design's hips */}
@@ -143,7 +372,20 @@ export const AvatarFigure: React.FC<{ look: AvatarLook; equipped?: string | null
       {/* long hair behind */}
       {look.hairStyle === 'long' && <rect x={cx - 17} y={18} width={34} height={62} rx={16} fill={look.hairColor} />}
       {/* legs / bottoms */}
-      {look.bottomStyle === 'skirt' || topStyle === 'dress' ? (
+      {leggings && topStyle !== 'dress' ? (
+        <>
+          {/* black/white/pink geometric leggings, fitted to the hips */}
+          <rect x={cx - hipW} y={100} width={hipW * 2} height={14} fill="#1c1917" />
+          <rect x={cx - 15} y={104} width={12} height={56} fill="#1c1917" />
+          <rect x={cx + 3} y={104} width={12} height={56} fill="#1c1917" />
+          {[112, 128, 144].map((y, i) => (
+            <g key={y}>
+              <path d={`M${cx - 9} ${y} l5 6 l-5 6 l-5 -6 Z`} fill={i % 2 ? '#f5f5f4' : '#f01457'} />
+              <path d={`M${cx + 9} ${y + 4} l5 6 l-5 6 l-5 -6 Z`} fill={i % 2 ? '#f01457' : '#f5f5f4'} />
+            </g>
+          ))}
+        </>
+      ) : look.bottomStyle === 'skirt' || topStyle === 'dress' ? (
         <>
           <path d={`M${cx - hipW} 104 L${cx + hipW} 104 L${cx + hipW + 8} 132 L${cx - hipW - 8} 132 Z`} fill={topStyle === 'dress' ? topColor : look.bottomColor} />
           <rect x={cx - 13} y={132} width={9} height={28} fill={look.skin} />
@@ -166,8 +408,17 @@ export const AvatarFigure: React.FC<{ look: AvatarLook; equipped?: string | null
       <rect x={cx - 16} y={158} width={14} height={6} rx={3} fill="#1c1917" />
       <rect x={cx + 2} y={158} width={14} height={6} rx={3} fill="#1c1917" />
       {/* arms — sleeves cut to the design's shoulder */}
-      <rect x={cx - torsoW - fit.sleeveW} y={60} width={fit.sleeveW} height={topStyle === 'tank' ? 44 : 40} rx={4} fill={topStyle === 'tank' ? look.skin : topColor} transform={`rotate(6 ${cx - torsoW} 60)`} />
-      <rect x={cx + torsoW} y={60} width={fit.sleeveW} height={topStyle === 'tank' ? 44 : 40} rx={4} fill={topStyle === 'tank' ? look.skin : topColor} transform={`rotate(-6 ${cx + torsoW} 60)`} />
+      <rect x={cx - torsoW - fit.sleeveW} y={60} width={fit.sleeveW} height={topStyle === 'tank' ? 44 : longSleeve ? 54 : 40} rx={4} fill={topStyle === 'tank' ? look.skin : topColor} transform={`rotate(6 ${cx - torsoW} 60)`} />
+      <rect x={cx + torsoW} y={60} width={fit.sleeveW} height={topStyle === 'tank' ? 44 : longSleeve ? 54 : 40} rx={4} fill={topStyle === 'tank' ? look.skin : topColor} transform={`rotate(-6 ${cx + torsoW} 60)`} />
+      {/* SNOOPY'S CLOSET sleeve lettering, neon pink / teal */}
+      {closetTop?.id === 'snoopys-closet' && (
+        <>
+          <text x={cx - torsoW - fit.sleeveW / 2 - 4} y={112} fontSize={6.5} fontWeight="900" fill="#ff2e88"
+            transform={`rotate(-84 ${cx - torsoW - fit.sleeveW / 2 - 4} 112)`}>SNOOPY'S</text>
+          <text x={cx + torsoW + fit.sleeveW / 2 + 4} y={112} fontSize={6.5} fontWeight="900" fill="#2dd4bf"
+            transform={`rotate(84 ${cx + torsoW + fit.sleeveW / 2 + 4} 112)`}>CLOSET</text>
+        </>
+      )}
       {/* torso — earned tops follow this same design silhouette */}
       <path d={`M${cx - shoulderW} 56 L${cx + shoulderW} 56 L${cx + waistW} 108 L${cx - waistW} 108 Z`} fill={topColor} />
       {/* Jason's shirt neckline per design: scoop / crew / V */}
@@ -180,6 +431,39 @@ export const AvatarFigure: React.FC<{ look: AvatarLook; equipped?: string | null
         <>
           <path d={`M${cx - fit.hoodW} 52 Q${cx} ${52 + fit.hoodDrop + 5} ${cx + fit.hoodW} 52 L${cx + fit.hoodW - 3} 44 Q${cx} ${44 + fit.hoodDrop} ${cx - fit.hoodW + 3} 44 Z`} fill={topColor} stroke="rgba(0,0,0,.25)" />
           <rect x={cx - waistW * 0.45} y={88} width={waistW * 0.9} height={14} rx={3} fill="rgba(0,0,0,.18)" />
+        </>
+      )}
+      {/* closet garment details, scaled to the design's chest */}
+      {closetTop?.id === 'rebel-hoodie' && (
+        <g fill="#0a0a0a" textAnchor="middle" fontFamily="Georgia, 'Times New Roman', serif" fontWeight="900">
+          <text x={cx} y={80} fontSize={13 * fit.emblem} letterSpacing={1} textLength={waistW * 1.72} lengthAdjust="spacingAndGlyphs">REBEL</text>
+          <text x={cx} y={95} fontSize={13 * fit.emblem} letterSpacing={1} textLength={waistW * 1.72} lengthAdjust="spacingAndGlyphs">STATE</text>
+        </g>
+      )}
+      {closetTop?.id === 'rust-smile-tank' && (
+        <text x={cx} y={88} textAnchor="middle" fontSize={15 * fit.emblem} fontStyle="italic" fontFamily="'Segoe Script', cursive" fill="#ffffff">Smile</text>
+      )}
+      {closetTop?.id === 'blue-graphic-tee' && (
+        <g textAnchor="middle">
+          <text x={cx} y={86} fontSize={20 * fit.emblem} fontWeight="900" fill="#f472b6">*</text>
+          <path d={`M${cx - waistW * 0.6} 94 q${waistW * 0.3} -6 ${waistW * 0.6} 0 q${waistW * 0.3} 6 ${waistW * 0.6} 0`} stroke="#f9a8d4" strokeWidth={2.5} fill="none" strokeLinecap="round" />
+        </g>
+      )}
+      {closetTop?.id === 'black-band-tee' && (
+        <path d={`M${cx + 4} 64 L${cx - 8} 88 L${cx - 1} 88 L${cx - 5} 104 L${cx + 9} 80 L${cx + 2} 80 Z`} fill="#facc15" />
+      )}
+      {closetTop?.shape === 'sweater' && (
+        <g stroke="rgba(255,255,255,.22)" strokeWidth={1.6}>
+          {[68, 78, 88, 98].map((y) => <line key={y} x1={cx - waistW} y1={y} x2={cx + waistW} y2={y} />)}
+        </g>
+      )}
+      {closetTop?.shape === 'cowl' && (
+        <path d={`M${cx - fit.hoodW} 54 Q${cx} ${54 + fit.hoodDrop + 8} ${cx + fit.hoodW} 54 L${cx + fit.hoodW - 4} 62 Q${cx} ${62 + fit.hoodDrop + 6} ${cx - fit.hoodW + 4} 62 Z`} fill="#db2777" />
+      )}
+      {closetTop?.shape === 'cardigan' && (
+        <>
+          <path d={`M${cx - fit.neckW} 56 L${cx} 84 L${cx + fit.neckW} 56 L${cx + waistW * 0.5} 108 L${cx - waistW * 0.5} 108 Z`} fill="#f5f5f4" />
+          {[88, 98].map((y) => <circle key={y} cx={cx + waistW * 0.52} cy={y} r={1.8} fill="#44403c" />)}
         </>
       )}
       {equipped === 'jasons-shirt' && <text x={cx} y={92} textAnchor="middle" fontSize={30 * fit.emblem} fontWeight="900" fill="#60d0f8">?</text>}
@@ -202,6 +486,16 @@ export const AvatarFigure: React.FC<{ look: AvatarLook; equipped?: string | null
           <circle cx={cx} cy={50 + fit.collarH / 2 + 2} r={3 * fit.emblem} fill="#f59e0b" />
           <text x={cx} y={50 + fit.collarH / 2 + 4.5} textAnchor="middle" fontSize={6 * fit.emblem} fontWeight="900" fill="#92400e">!</text>
         </>
+      )}
+      {/* lanyard from the closet, badge at the chest */}
+      {(look.lanyard ?? 'none') !== 'none' && (
+        <g>
+          <path d={`M${cx - fit.neckW} 50 L${cx} 84 L${cx + fit.neckW} 50`} fill="none"
+            stroke={look.lanyard === 'yellow' ? '#facc15' : '#1c1917'} strokeWidth={3} strokeLinejoin="round" />
+          <rect x={cx - 6} y={84} width={12} height={15} rx={2} fill="#f5f5f4" stroke="#a8a29e" />
+          <circle cx={cx} cy={89} r={2.6} fill="#f01457" />
+          <line x1={cx - 3.5} y1={94.5} x2={cx + 3.5} y2={94.5} stroke="#a8a29e" strokeWidth={1.4} />
+        </g>
       )}
       {design === 'male'
         ? <path d={`M${cx - 17} 30 A17 16 0 0 1 ${cx + 17} 30 L${cx + 13} 46 Q${cx} 52 ${cx - 13} 46 Z`} fill={look.skin} />
@@ -335,9 +629,11 @@ export const AvatarCreator: React.FC<{
       </p>
 
       <div className="flex flex-col sm:flex-row gap-5 mt-4">
-        <div className="shrink-0 mx-auto sm:mx-0 rounded-3xl border-2 border-stone-800/70 px-6 py-4"
-          style={{ background: 'linear-gradient(180deg,#fdf6ec 0%,#fde7f0 70%,#d9f2f1 100%)' }}>
-          <AvatarFigure look={draft} equipped={equippedItem} size={150} />
+        <div className="relative shrink-0 mx-auto sm:mx-0 rounded-3xl border-2 border-stone-800/70 px-6 py-4 overflow-hidden">
+          <AvatarBackdrop background={draft.background ?? 'gradient'} className="absolute inset-0 w-full h-full" />
+          <div className="relative">
+            <AvatarFigure look={draft} equipped={equippedItem} size={150} />
+          </div>
         </div>
 
         <div className="flex-1 space-y-4 min-w-0">
@@ -375,19 +671,19 @@ export const AvatarCreator: React.FC<{
           </Row>
           <Row label="Top">
             {(['tee', 'hoodie', 'tank', 'dress'] as TopStyle[]).map((t) => (
-              <Chip key={t} active={draft.topStyle === t} onClick={() => set({ topStyle: t })}>{t}</Chip>
+              <Chip key={t} active={!draft.closetTop && draft.topStyle === t} onClick={() => set({ topStyle: t, closetTop: null })}>{t}</Chip>
             ))}
           </Row>
           <Row label="Top color">
-            {CLOTH_COLORS.map((c) => <Swatch key={c} color={c} label={`Top ${c}`} active={draft.topColor === c} onClick={() => set({ topColor: c })} />)}
+            {CLOTH_COLORS.map((c) => <Swatch key={c} color={c} label={`Top ${c}`} active={!draft.closetTop && draft.topColor === c} onClick={() => set({ topColor: c, closetTop: null })} />)}
           </Row>
           <Row label="Bottoms">
             {(['pants', 'shorts', 'skirt'] as BottomStyle[]).map((b) => (
-              <Chip key={b} active={draft.bottomStyle === b} onClick={() => set({ bottomStyle: b })}>{b}</Chip>
+              <Chip key={b} active={!draft.closetBottom && draft.bottomStyle === b} onClick={() => set({ bottomStyle: b, closetBottom: null })}>{b}</Chip>
             ))}
           </Row>
           <Row label="Bottom color">
-            {CLOTH_COLORS.map((c) => <Swatch key={c} color={c} label={`Bottom ${c}`} active={draft.bottomColor === c} onClick={() => set({ bottomColor: c })} />)}
+            {CLOTH_COLORS.map((c) => <Swatch key={c} color={c} label={`Bottom ${c}`} active={!draft.closetBottom && draft.bottomColor === c} onClick={() => set({ bottomColor: c, closetBottom: null })} />)}
           </Row>
           <Row label="Accessory">
             {(['none', 'cap', 'glasses', 'star-glasses'] as Accessory[]).map((a) => (
@@ -395,12 +691,58 @@ export const AvatarCreator: React.FC<{
             ))}
           </Row>
 
+          <div>
+            <div className="text-[10px] font-mono-code font-bold uppercase tracking-widest text-stone-500 dark:text-stone-400 mb-1.5">
+              From your closet · your real clothes
+            </div>
+            <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
+              {CLOSET_PIECES.map((piece) => {
+                const active = piece.slot === 'top' ? draft.closetTop === piece.id
+                  : piece.slot === 'bottom' ? draft.closetBottom === piece.id
+                  : (draft.lanyard ?? 'none') === (piece.id === 'black-lanyard' ? 'black' : 'yellow');
+                const preview: AvatarLook = piece.slot === 'top' ? { ...draft, closetTop: piece.id }
+                  : piece.slot === 'bottom' ? { ...draft, closetBottom: piece.id }
+                  : { ...draft, lanyard: piece.id === 'black-lanyard' ? 'black' : 'yellow' };
+                return (
+                  <button key={piece.id} aria-pressed={active}
+                    onClick={() => set(piece.slot === 'top' ? { closetTop: active ? null : piece.id }
+                      : piece.slot === 'bottom' ? { closetBottom: active ? null : piece.id }
+                      : { lanyard: active ? 'none' : piece.id === 'black-lanyard' ? 'black' : 'yellow' })}
+                    className={`flex flex-col items-center rounded-xl px-1 pt-1.5 pb-1 border-2 ${active ? 'border-[#f01457] bg-rose-50 dark:bg-rose-500/10' : 'border-transparent bg-stone-100 dark:bg-white/10'}`}>
+                    <AvatarFigure look={preview} size={38} />
+                    <span className="text-[9.5px] font-bold leading-tight text-center text-stone-700 dark:text-stone-200 mt-0.5">{piece.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-[11px] text-stone-400 italic mt-1">Tap again to take a piece off. Every piece is cut to your {(draft.design ?? 'female')} avatar.</p>
+          </div>
+          <div>
+            <div className="text-[10px] font-mono-code font-bold uppercase tracking-widest text-stone-500 dark:text-stone-400 mb-1.5">
+              Behind your back · background
+            </div>
+            <div className="grid grid-cols-5 gap-1.5">
+              {BACKGROUNDS.map((bg) => {
+                const active = (draft.background ?? 'gradient') === bg.id;
+                return (
+                  <button key={bg.id} aria-pressed={active} onClick={() => set({ background: bg.id })}
+                    className={`flex flex-col items-center rounded-xl p-1 border-2 ${active ? 'border-[#f01457] bg-rose-50 dark:bg-rose-500/10' : 'border-transparent bg-stone-100 dark:bg-white/10'}`}>
+                    <span className="relative block w-full h-12 rounded-lg overflow-hidden">
+                      <AvatarBackdrop background={bg.id} className="absolute inset-0 w-full h-full" />
+                    </span>
+                    <span className="text-[9px] font-bold leading-tight text-center text-stone-700 dark:text-stone-200 mt-0.5">{bg.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="flex flex-wrap gap-2 pt-1">
             <button onClick={() => { onSave(draft); setJustSaved(true); }}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wide bg-[#f01457] text-white hover:bg-[#c40f47]">
               <Check className="w-3.5 h-3.5" /> {justSaved && !dirty ? 'Saved ✓' : 'Save my look'}
             </button>
-            <button onClick={() => set(randomLook(draft.design ?? 'female'))}
+            <button onClick={() => set({ ...randomLook(draft.design ?? 'female'), background: draft.background ?? 'gradient' })}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wide bg-[#007d7a] text-white hover:bg-[#005c5a]">
               <Shuffle className="w-3.5 h-3.5" /> Randomize
             </button>
