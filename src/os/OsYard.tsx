@@ -2,6 +2,7 @@ import React from 'react';
 import { getHolidayForDate } from '../data/holidays';
 import { localDateKey } from '../lib/dates';
 import { arcDay, colorLevel, type OsState } from './osState';
+import { AvatarFigure } from './AvatarCreator';
 
 export type Resident = 'snoopster' | 'ambo' | 'jb' | 'leia';
 
@@ -18,7 +19,7 @@ const HOMES: { id: Resident; name: string; role: string; mark: string; bg: strin
  * (sky, snow, tree, lights) desaturates with the player's color level;
  * homes and residents stay full color always.
  */
-export const OsYard: React.FC<{ state: OsState; onResident: (r: Resident) => void }> = ({ state, onResident }) => {
+export const OsYard: React.FC<{ state: OsState; onResident: (r: Resident) => void; onAvatar: () => void }> = ({ state, onResident, onAvatar }) => {
   const c = colorLevel(state);
   const grey = `saturate(${Math.round(c * 100)}%)`;
   return (
@@ -36,6 +37,14 @@ export const OsYard: React.FC<{ state: OsState; onResident: (r: Resident) => voi
         <div className="mx-auto mt-2 h-2 max-w-sm rounded-full bg-black/40 overflow-hidden">
           <div className="h-full rounded-full" style={{ width: `${Math.round(c * 100)}%`, background: 'linear-gradient(90deg,#f01457,#007d7a)' }} />
         </div>
+      </div>
+      {/* Player + changing station — never fades */}
+      <div className="flex items-end justify-center gap-4 px-4 pt-3 bg-[#fdf6ec] dark:bg-[#02142e]">
+        <button onClick={onAvatar} aria-label="Open the changing station to change your look"
+          className="group flex flex-col items-center hover:-translate-y-0.5 transition-transform">
+          <AvatarFigure look={state.avatar} equipped={state.equippedItem} size={74} />
+          <span className="text-[11px] font-mono-code font-bold uppercase text-[#f01457] group-hover:underline">That's you · tap to change your look</span>
+        </button>
       </div>
       {/* Homes row — never fades */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 bg-[#fdf6ec] dark:bg-[#02142e]">

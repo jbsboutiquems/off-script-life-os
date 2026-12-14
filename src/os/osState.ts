@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { localDateKey } from '../lib/dates';
+import { DEFAULT_LOOK, type AvatarLook } from './AvatarCreator';
 
 /**
  * The OS in-app state (2026-12-13 build).
@@ -25,6 +26,12 @@ export interface OsState {
   snoopsterFound: number[];
   /** Brain Games best scores by game id. */
   gameBest: Record<string, number>;
+  /** Player avatar look from the changing station (2026-12-14). */
+  avatar: AvatarLook;
+  /** Earned avatar item ids (Jason's shirt, Leia's cape, ...). */
+  earnedItems: string[];
+  /** Currently worn earned item, if any. */
+  equippedItem: string | null;
 }
 
 const KEY = 'lifeos-os-state-v1';
@@ -39,13 +46,17 @@ const fresh = (): OsState => ({
   bolts: 0,
   snoopsterFound: [],
   gameBest: {},
+  avatar: DEFAULT_LOOK,
+  earnedItems: [],
+  equippedItem: null,
 });
 
 export function loadOsState(): OsState {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return fresh();
-    return { ...fresh(), ...(JSON.parse(raw) as Partial<OsState>) };
+    const parsed = JSON.parse(raw) as Partial<OsState>;
+    return { ...fresh(), ...parsed, avatar: { ...DEFAULT_LOOK, ...(parsed.avatar ?? {}) } };
   } catch {
     return fresh();
   }
@@ -121,5 +132,11 @@ export function useOsState() {
       xp: s.xp + 10, bolts: s.bolts + 5,
     }));
 
-  return { state, markMission, award, recordFind, recordScore };
+  const setAvatar = (avatar: AvatarLook) => setState((s) => ({ ...s, avatar }));
+
+  /** Wear/take off an earned item; locked items can't be equipped. */
+  const equipItem = (itemId: string | null) =>
+    setState((s) => (itemId === null || s.earnedItems.includes(itemId) ? { ...s, equippedItem: itemId } : s));
+
+  return { state, markMission, award, recordFind, recordScore, setAvatar, equipItem };
 }

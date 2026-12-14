@@ -11,6 +11,7 @@ import { OsYard, MissionBoard, LeaderboardCloak, type Resident } from '../os/OsY
 import { FindSnoopster } from '../os/FindSnoopster';
 import { LeiaDeck } from '../os/LeiaDeck';
 import { BrainGames } from '../os/BrainGames';
+import { AvatarCreator } from '../os/AvatarCreator';
 
 interface OsHubViewProps {
   user: UserProfile;
@@ -18,7 +19,7 @@ interface OsHubViewProps {
   onSaveProfile: (patch: Partial<UserProfile>) => Promise<void> | void;
 }
 
-type Spot = 'hub' | Resident;
+type Spot = 'hub' | 'avatar' | Resident;
 
 /**
  * The OS in-app (built 2026-12-13, Amber approved): 2D clubhouse yard,
@@ -32,7 +33,7 @@ type Spot = 'hub' | Resident;
  */
 export const OsHubView: React.FC<OsHubViewProps> = ({ user, onNavigate, onSaveProfile }) => {
   const [spot, setSpot] = useState<Spot>('hub');
-  const { state, markMission, recordFind, recordScore } = useOsState();
+  const { state, markMission, recordFind, recordScore, setAvatar, equipItem } = useOsState();
 
   const back = (
     <button onClick={() => setSpot('hub')}
@@ -52,7 +53,7 @@ export const OsHubView: React.FC<OsHubViewProps> = ({ user, onNavigate, onSavePr
 
       {spot === 'hub' && (
         <>
-          <OsYard state={state} onResident={setSpot} />
+          <OsYard state={state} onResident={setSpot} onAvatar={() => setSpot('avatar')} />
           <MissionBoard state={state} onMark={markMission} />
           <BrainGames best={state.gameBest} onScore={recordScore} />
           <LeaderboardCloak state={state} playerName={(user as { displayName?: string; name?: string }).displayName ?? (user as { name?: string }).name ?? 'Ambo'} />
@@ -68,6 +69,14 @@ export const OsHubView: React.FC<OsHubViewProps> = ({ user, onNavigate, onSavePr
             </button>
           </section>
         </>
+      )}
+
+      {spot === 'avatar' && (
+        <div className="space-y-5">
+          {back}
+          <AvatarCreator look={state.avatar} earnedItems={state.earnedItems} equippedItem={state.equippedItem}
+            onSave={setAvatar} onEquip={equipItem} />
+        </div>
       )}
 
       {spot === 'snoopster' && (
