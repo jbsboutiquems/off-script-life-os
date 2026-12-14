@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { localDateKey } from '../lib/dates';
-import { DEFAULT_LOOK, type AvatarLook } from './AvatarCreator';
+import { DEFAULT_LOOK, type AvatarDesign, type AvatarLook } from './AvatarCreator';
 
 /**
  * The OS in-app state (2026-12-13 build).
@@ -30,6 +30,10 @@ export interface OsState {
   avatar: AvatarLook;
   /** Earned avatar item ids (Jason's shirt, Leia's cape, ...). */
   earnedItems: string[];
+  /** Design each earned item was received for — earnables arrive the
+   *  same as the user's avatar (Amber, Dec 14 2026) and re-fit when
+   *  the design changes. Item id -> design. */
+  earnedItemDesigns: Record<string, AvatarDesign>;
   /** Currently worn earned item, if any. */
   equippedItem: string | null;
 }
@@ -48,6 +52,7 @@ const fresh = (): OsState => ({
   gameBest: {},
   avatar: DEFAULT_LOOK,
   earnedItems: [],
+  earnedItemDesigns: {},
   equippedItem: null,
 });
 
@@ -56,7 +61,14 @@ export function loadOsState(): OsState {
     const raw = localStorage.getItem(KEY);
     if (!raw) return fresh();
     const parsed = JSON.parse(raw) as Partial<OsState>;
-    return { ...fresh(), ...parsed, avatar: { ...DEFAULT_LOOK, ...(parsed.avatar ?? {}) } };
+    const avatar = { ...DEFAULT_LOOK, ...(parsed.avatar ?? {}) };
+    // Older saves predate design-matched earnables: anything already
+    // earned counts as received for the saved avatar's design.
+    const earnedItemDesigns: Record<string, AvatarDesign> = { ...(parsed.earnedItemDesigns ?? {}) };
+    for (const id of parsed.earnedItems ?? []) {
+      if (!earnedItemDesigns[id]) earnedItemDesigns[id] = avatar.design ?? 'female';
+    }
+    return { ...fresh(), ...parsed, avatar, earnedItemDesigns };
   } catch {
     return fresh();
   }
@@ -132,11 +144,28 @@ export function useOsState() {
       xp: s.xp + 10, bolts: s.bolts + 5,
     }));
 
-  const setAvatar = (avatar: AvatarLook) => setState((s) => ({ ...s, avatar }));
+  /** Save the look. Earned items re-fit to the (possibly new) design;
+   *  an equipped item stays equipped and is re-cut automatically. */
+  const setAvatar = (avatar: AvatarLook) =>
+    setState((s) => ({
+      ...s,
+      avatar,
+      earnedItemDesigns: Object.fromEntries(
+        s.earnedItems.map((id) => [id, avatar.design ?? 'female']),
+      ) as Record<string, AvatarDesign>,
+    }));
+
+  /** Receive an earned item in the user's current avatar design. */
+  const receiveItem = (itemId: string) =>
+    setState((s) => (s.earnedItems.includes(itemId) ? s : {
+      ...s,
+      earnedItems: [...s.earnedItems, itemId],
+      earnedItemDesigns: { ...s.earnedItemDesigns, [itemId]: s.avatar.design ?? 'female' },
+    }));
 
   /** Wear/take off an earned item; locked items can't be equipped. */
   const equipItem = (itemId: string | null) =>
     setState((s) => (itemId === null || s.earnedItems.includes(itemId) ? { ...s, equippedItem: itemId } : s));
 
-  return { state, markMission, award, recordFind, recordScore, setAvatar, equipItem };
+  return { state, markMission, award, recordFind, recordScore, setAvatar, receiveItem, equipItem };
 }

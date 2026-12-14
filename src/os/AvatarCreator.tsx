@@ -95,11 +95,36 @@ export function designDefaults(design: AvatarDesign): Partial<AvatarLook> {
   return { design, hairStyle: 'curly', topStyle: 'tee', bottomStyle: 'pants' };
 }
 
-/** The flat player figure. Equipped earned item draws over the look. */
+/**
+ * Earnables are received in the user's own avatar design (Amber, Dec 14
+ * 2026: "Make the earnables received the same as users avatar"). Every
+ * earned item is cut to the wearer's silhouette — shoulder width, waist
+ * taper, hip width, neck — and re-fits automatically if the design
+ * changes while worn. Fit metrics per design, scaled by body shape:
+ */
+export interface ItemFit {
+  neckW: number;      // half-width of the neck the collar/hood sits on
+  collarH: number;    // collar band height
+  sleeveW: number;    // sleeve width at the shoulder
+  hoodW: number;      // half-width of a hood opening
+  hoodDrop: number;   // how deep the hood scoops
+  capeFlare: number;  // extra drape width at the cape hem
+  cloakFlare: number; // extra drape width at the cloak hem
+  emblem: number;     // chest emblem scale
+}
+export const ITEM_FIT: Record<AvatarDesign, ItemFit> = {
+  female:  { neckW: 8,  collarH: 5, sleeveW: 8,  hoodW: 12, hoodDrop: 9,  capeFlare: 14, cloakFlare: 16, emblem: 0.9 },
+  male:    { neckW: 10, collarH: 7, sleeveW: 11, hoodW: 15, hoodDrop: 6,  capeFlare: 8,  cloakFlare: 10, emblem: 1.1 },
+  neutral: { neckW: 9,  collarH: 6, sleeveW: 9.5, hoodW: 13.5, hoodDrop: 7.5, capeFlare: 11, cloakFlare: 13, emblem: 1 },
+};
+
+/** The flat player figure. Equipped earned item draws over the look,
+ *  cut to the avatar's design (see ITEM_FIT). */
 export const AvatarFigure: React.FC<{ look: AvatarLook; equipped?: string | null; size?: number }> = ({ look, equipped, size = 160 }) => {
   const w = look.body === 'slim' ? 0.82 : look.body === 'broad' ? 1.18 : 1;
   const cx = 60;
   const design = look.design ?? 'female';
+  const fit = ITEM_FIT[design];
   // Silhouette per design: female narrower shoulders, tapered waist,
   // wider hips; male broader shoulders, straighter torso; neutral between.
   const shoulderW = 34 * w * (design === 'male' ? 1.14 : design === 'female' ? 0.92 : 1);
@@ -112,9 +137,9 @@ export const AvatarFigure: React.FC<{ look: AvatarLook; equipped?: string | null
   const topStyle = equipped === 'ambers-hoodie' ? 'hoodie' : equipped === 'jasons-shirt' ? 'tee' : look.topStyle;
   return (
     <svg viewBox="0 0 120 170" width={size} height={size * (170 / 120)} role="img" aria-label="Your OS avatar" className="select-none">
-      {/* cape / cloak behind body */}
-      {cape && <path d={`M${cx - torsoW} 52 L${cx + torsoW} 52 L${cx + torsoW + 10} 150 L${cx - torsoW - 10} 150 Z`} fill="#6d28d9" />}
-      {cloak && <path d={`M${cx - torsoW - 4} 40 L${cx + torsoW + 4} 40 L${cx + torsoW + 12} 158 L${cx - torsoW - 12} 158 Z`} fill="#57534e" />}
+      {/* cape / cloak behind body — drape follows the design's hips */}
+      {cape && <path d={`M${cx - shoulderW} 52 Q${cx} 44 ${cx + shoulderW} 52 Q${cx + hipW + fit.capeFlare} 104 ${cx + hipW + fit.capeFlare} 150 L${cx - hipW - fit.capeFlare} 150 Q${cx - hipW - fit.capeFlare} 104 ${cx - shoulderW} 52 Z`} fill="#6d28d9" />}
+      {cloak && <path d={`M${cx - shoulderW - 3} 42 Q${cx} 34 ${cx + shoulderW + 3} 42 Q${cx + hipW + fit.cloakFlare} 108 ${cx + hipW + fit.cloakFlare} 158 L${cx - hipW - fit.cloakFlare} 158 Q${cx - hipW - fit.cloakFlare} 108 ${cx - shoulderW - 3} 42 Z`} fill="#57534e" />}
       {/* long hair behind */}
       {look.hairStyle === 'long' && <rect x={cx - 17} y={18} width={34} height={62} rx={16} fill={look.hairColor} />}
       {/* legs / bottoms */}
@@ -140,23 +165,44 @@ export const AvatarFigure: React.FC<{ look: AvatarLook; equipped?: string | null
       {/* shoes */}
       <rect x={cx - 16} y={158} width={14} height={6} rx={3} fill="#1c1917" />
       <rect x={cx + 2} y={158} width={14} height={6} rx={3} fill="#1c1917" />
-      {/* arms */}
-      <rect x={cx - torsoW - 9} y={60} width={9} height={topStyle === 'tank' ? 44 : 40} rx={4} fill={topStyle === 'tank' ? look.skin : topColor} transform={`rotate(6 ${cx - torsoW} 60)`} />
-      <rect x={cx + torsoW} y={60} width={9} height={topStyle === 'tank' ? 44 : 40} rx={4} fill={topStyle === 'tank' ? look.skin : topColor} transform={`rotate(-6 ${cx + torsoW} 60)`} />
-      {/* torso */}
+      {/* arms — sleeves cut to the design's shoulder */}
+      <rect x={cx - torsoW - fit.sleeveW} y={60} width={fit.sleeveW} height={topStyle === 'tank' ? 44 : 40} rx={4} fill={topStyle === 'tank' ? look.skin : topColor} transform={`rotate(6 ${cx - torsoW} 60)`} />
+      <rect x={cx + torsoW} y={60} width={fit.sleeveW} height={topStyle === 'tank' ? 44 : 40} rx={4} fill={topStyle === 'tank' ? look.skin : topColor} transform={`rotate(-6 ${cx + torsoW} 60)`} />
+      {/* torso — earned tops follow this same design silhouette */}
       <path d={`M${cx - shoulderW} 56 L${cx + shoulderW} 56 L${cx + waistW} 108 L${cx - waistW} 108 Z`} fill={topColor} />
+      {/* Jason's shirt neckline per design: scoop / crew / V */}
+      {equipped === 'jasons-shirt' && (design === 'female'
+        ? <path d={`M${cx - fit.neckW} 56 Q${cx} ${56 + fit.hoodDrop} ${cx + fit.neckW} 56 L${cx + fit.neckW} 52 Q${cx} ${52 + fit.hoodDrop} ${cx - fit.neckW} 52 Z`} fill="#b91c1c" />
+        : design === 'male'
+          ? <path d={`M${cx - fit.neckW} 56 Q${cx} 61 ${cx + fit.neckW} 56 L${cx + fit.neckW} 52 Q${cx} 57 ${cx - fit.neckW} 52 Z`} fill="#b91c1c" />
+          : <path d={`M${cx - fit.neckW} 52 L${cx} 64 L${cx + fit.neckW} 52 L${cx + fit.neckW - 3} 52 L${cx} 60 L${cx - fit.neckW + 3} 52 Z`} fill="#b91c1c" />)}
       {topStyle === 'hoodie' && (
         <>
-          <path d={`M${cx - 13} 52 Q${cx} 66 ${cx + 13} 52 L${cx + 10} 44 Q${cx} 54 ${cx - 10} 44 Z`} fill={topColor} stroke="rgba(0,0,0,.25)" />
-          <rect x={cx - 11} y={88} width={22} height={14} rx={3} fill="rgba(0,0,0,.18)" />
+          <path d={`M${cx - fit.hoodW} 52 Q${cx} ${52 + fit.hoodDrop + 5} ${cx + fit.hoodW} 52 L${cx + fit.hoodW - 3} 44 Q${cx} ${44 + fit.hoodDrop} ${cx - fit.hoodW + 3} 44 Z`} fill={topColor} stroke="rgba(0,0,0,.25)" />
+          <rect x={cx - waistW * 0.45} y={88} width={waistW * 0.9} height={14} rx={3} fill="rgba(0,0,0,.18)" />
         </>
       )}
-      {equipped === 'jasons-shirt' && <text x={cx} y={92} textAnchor="middle" fontSize="30" fontWeight="900" fill="#60d0f8">?</text>}
-      {equipped === 'ambers-hoodie' && <text x={cx} y={84} textAnchor="middle" fontSize="22" fontWeight="900" fill="#ffffff">*</text>}
-      {cape && <text x={cx + torsoW + 2} y={120} fontSize="16" fill="#f59e0b">☾</text>}
-      {/* neck + head */}
-      <rect x={cx - 5} y={44} width={10} height={12} fill={look.skin} />
-      {equipped === 'snoopsters-collar' && <rect x={cx - 9} y={48} width={18} height={6} rx={3} fill="#dc2626" />}
+      {equipped === 'jasons-shirt' && <text x={cx} y={92} textAnchor="middle" fontSize={30 * fit.emblem} fontWeight="900" fill="#60d0f8">?</text>}
+      {equipped === 'ambers-hoodie' && <text x={cx} y={84} textAnchor="middle" fontSize={22 * fit.emblem} fontWeight="900" fill="#ffffff">*</text>}
+      {/* Leia's cape clasps at this design's shoulders */}
+      {cape && (
+        <>
+          <circle cx={cx - shoulderW + 4} cy={56} r={3.5} fill="#f59e0b" />
+          <circle cx={cx + shoulderW - 4} cy={56} r={3.5} fill="#f59e0b" />
+          <text x={cx + hipW + fit.capeFlare - 13} y={138} fontSize={16 * fit.emblem} fill="#f59e0b">☾</text>
+        </>
+      )}
+      {/* Optimizer's cloak front opening follows the torso taper */}
+      {cloak && <path d={`M${cx - fit.neckW} 52 L${cx - waistW * 0.55} 150 L${cx + waistW * 0.55} 150 L${cx + fit.neckW} 52 Q${cx} 58 ${cx - fit.neckW} 52 Z`} fill="#44403c" opacity={0.55} />}
+      {/* neck + head — neck width per design so the collar sits right */}
+      <rect x={cx - fit.neckW * 0.55} y={44} width={fit.neckW * 1.1} height={12} fill={look.skin} />
+      {equipped === 'snoopsters-collar' && (
+        <>
+          <rect x={cx - fit.neckW - 2} y={50 - fit.collarH / 2} width={(fit.neckW + 2) * 2} height={fit.collarH} rx={fit.collarH / 2} fill="#dc2626" />
+          <circle cx={cx} cy={50 + fit.collarH / 2 + 2} r={3 * fit.emblem} fill="#f59e0b" />
+          <text x={cx} y={50 + fit.collarH / 2 + 4.5} textAnchor="middle" fontSize={6 * fit.emblem} fontWeight="900" fill="#92400e">!</text>
+        </>
+      )}
       {design === 'male'
         ? <path d={`M${cx - 17} 30 A17 16 0 0 1 ${cx + 17} 30 L${cx + 13} 46 Q${cx} 52 ${cx - 13} 46 Z`} fill={look.skin} />
         : <circle cx={cx} cy={32} r={17} fill={look.skin} />}
@@ -225,7 +271,7 @@ export const AvatarFigure: React.FC<{ look: AvatarLook; equipped?: string | null
           {look.streakColor !== 'none' && <path d={`M${cx + 1} 6 L${cx + 4} 8 L${cx + 5} 30 L${cx + 2} 30 Z`} fill={look.streakColor} />}
         </>
       )}
-      {cloak && <path d={`M${cx - 19} 36 A19 19 0 0 1 ${cx + 19} 36 L${cx + 15} 20 A16 15 0 0 0 ${cx - 15} 20 Z`} fill="#44403c" />}
+      {cloak && <path d={`M${cx - fit.hoodW - 7} 38 A${fit.hoodW + 7} ${fit.hoodW + 6} 0 0 1 ${cx + fit.hoodW + 7} 38 L${cx + fit.hoodW + 2} ${38 - fit.hoodDrop - 8} A${fit.hoodW + 3} ${fit.hoodW + 2} 0 0 0 ${cx - fit.hoodW - 2} ${38 - fit.hoodDrop - 8} Z`} fill="#44403c" />}
       {/* accessories */}
       {look.accessory === 'cap' && (
         <>
@@ -370,18 +416,29 @@ export const AvatarCreator: React.FC<{
       <div className="mt-6">
         <div className="text-[10px] font-mono-code font-bold uppercase tracking-widest text-stone-500 dark:text-stone-400">Earned items</div>
         <p className="text-[11px] text-stone-400 italic mt-1">
-          Earned by changing the world, worn at the changing station. None earned yet — they unlock as you restore color.
+          Earned by changing the world, worn at the changing station. Each one is received in your
+          avatar's design — cut to your {(draft.design ?? 'female')} avatar, and it re-fits if you switch.
+          Previews below are on your avatar. None earned yet — they unlock as you restore color.
         </p>
         <ul className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-2">
           {EARNED_ITEMS.map((item) => {
             const earned = earnedItems.includes(item.id);
             const equipped = equippedItem === item.id;
             return (
-              <li key={item.id} className={`flex items-center gap-3 rounded-xl px-3 py-2.5 ${earned ? 'bg-stone-50 dark:bg-white/5' : 'bg-stone-100/60 dark:bg-white/5 opacity-70'}`}>
-                <span className="text-xl w-7 text-center" aria-hidden>{earned ? item.mark : '🔒'}</span>
+              <li key={item.id} className={`flex items-center gap-3 rounded-xl px-3 py-2.5 ${earned ? 'bg-stone-50 dark:bg-white/5' : 'bg-stone-100/60 dark:bg-white/5'}`}>
+                <span className="relative shrink-0 rounded-lg px-1 pt-1" style={{ background: 'linear-gradient(180deg,#fdf6ec 0%,#fde7f0 70%,#d9f2f1 100%)' }}>
+                  <AvatarFigure look={draft} equipped={item.id} size={40} />
+                  {!earned && <span className="absolute -top-1.5 -right-1.5 text-[11px]" aria-hidden>🔒</span>}
+                </span>
                 <span className="flex-1 min-w-0">
                   <span className="block text-sm font-bold text-stone-700 dark:text-stone-200">{item.name}</span>
-                  <span className="block text-[11px] text-stone-400">{earned ? (equipped ? 'Wearing it now' : 'Earned — ready to wear') : item.hint}</span>
+                  <span className="block text-[11px] text-stone-400">
+                    {earned
+                      ? (equipped
+                        ? `Wearing it now — fitted to your ${(draft.design ?? 'female')} avatar`
+                        : `Received for your ${(draft.design ?? 'female')} avatar — ready to wear`)
+                      : `${item.hint} · arrives fitted to your ${(draft.design ?? 'female')} avatar`}
+                  </span>
                 </span>
                 {earned ? (
                   <button onClick={() => onEquip(equipped ? null : item.id)}
