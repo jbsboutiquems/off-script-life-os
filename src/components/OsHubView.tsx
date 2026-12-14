@@ -12,6 +12,7 @@ import { FindSnoopster } from '../os/FindSnoopster';
 import { LeiaDeck } from '../os/LeiaDeck';
 import { BrainGames } from '../os/BrainGames';
 import { AvatarCreator } from '../os/AvatarCreator';
+import { Jukebox } from '../os/Jukebox';
 
 interface OsHubViewProps {
   user: UserProfile;
@@ -50,6 +51,10 @@ export const OsHubView: React.FC<OsHubViewProps> = ({ user, onNavigate, onSavePr
         </div>
         <CoinBalance />
       </div>
+
+      {/* Jukebox stays mounted across spots so the playlist keeps running
+          around The OS; compact sticky bar outside the yard. */}
+      <Jukebox compact={spot !== 'hub'} />
 
       {spot === 'hub' && (
         <>

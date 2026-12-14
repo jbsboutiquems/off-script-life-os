@@ -16,8 +16,13 @@ export type TopStyle = 'tee' | 'hoodie' | 'tank' | 'dress';
 export type BottomStyle = 'pants' | 'shorts' | 'skirt';
 export type Accessory = 'none' | 'cap' | 'glasses' | 'star-glasses';
 export type BodyShape = 'slim' | 'regular' | 'broad';
+/** Male / female / neutral designs (Amber, Dec 14 2026). */
+export type AvatarDesign = 'female' | 'male' | 'neutral';
+export type FacialHair = 'none' | 'beard' | 'mustache' | 'goatee';
 
 export interface AvatarLook {
+  design: AvatarDesign;
+  facialHair: FacialHair;
   skin: string;
   hairStyle: HairStyle;
   hairColor: string;
@@ -32,6 +37,8 @@ export interface AvatarLook {
 
 /** Default = Ambo: pink messy bun with teal streaks. */
 export const DEFAULT_LOOK: AvatarLook = {
+  design: 'female',
+  facialHair: 'none',
   skin: '#f1c27d',
   hairStyle: 'bun',
   hairColor: '#f01457',
@@ -58,26 +65,47 @@ const CLOTH_COLORS = ['#f01457', '#007d7a', '#60d0f8', '#1c1917', '#f5f5f4', '#d
 
 const pick = <T,>(arr: readonly T[]): T => arr[Math.floor(Math.random() * arr.length)];
 
-export function randomLook(): AvatarLook {
+export function randomLook(design: AvatarDesign = 'female'): AvatarLook {
+  const hairPool = design === 'female'
+    ? (['bun', 'long', 'curly', 'short', 'mohawk'] as const)
+    : design === 'male'
+      ? (['short', 'curly', 'mohawk', 'bald'] as const)
+      : (['bun', 'long', 'short', 'curly', 'mohawk', 'bald'] as const);
   return {
+    design,
+    facialHair: design === 'female' ? 'none' : pick(['none', 'none', 'beard', 'mustache', 'goatee'] as const),
     skin: pick(SKINS),
-    hairStyle: pick(['bun', 'long', 'short', 'curly', 'mohawk', 'bald'] as const),
+    hairStyle: pick(hairPool),
     hairColor: pick(HAIR_COLORS),
     streakColor: pick(['none', ...HAIR_COLORS]),
-    topStyle: pick(['tee', 'hoodie', 'tank', 'dress'] as const),
+    topStyle: design === 'male' ? pick(['tee', 'hoodie', 'tank'] as const) : pick(['tee', 'hoodie', 'tank', 'dress'] as const),
     topColor: pick(CLOTH_COLORS),
-    bottomStyle: pick(['pants', 'shorts', 'skirt'] as const),
+    bottomStyle: design === 'male' ? pick(['pants', 'shorts'] as const) : pick(['pants', 'shorts', 'skirt'] as const),
     bottomColor: pick(CLOTH_COLORS),
     accessory: pick(['none', 'cap', 'glasses', 'star-glasses'] as const),
     body: pick(['slim', 'regular', 'broad'] as const),
   };
 }
 
+/** Sensible defaults when switching design; colors/skin/accessory kept.
+ *  Every outfit and hair style stays available to every design. */
+export function designDefaults(design: AvatarDesign): Partial<AvatarLook> {
+  if (design === 'male') return { design, hairStyle: 'short', topStyle: 'tee', bottomStyle: 'pants' };
+  if (design === 'female') return { design, hairStyle: 'bun', topStyle: 'hoodie', bottomStyle: 'pants', facialHair: 'none' };
+  return { design, hairStyle: 'curly', topStyle: 'tee', bottomStyle: 'pants' };
+}
+
 /** The flat player figure. Equipped earned item draws over the look. */
 export const AvatarFigure: React.FC<{ look: AvatarLook; equipped?: string | null; size?: number }> = ({ look, equipped, size = 160 }) => {
   const w = look.body === 'slim' ? 0.82 : look.body === 'broad' ? 1.18 : 1;
   const cx = 60;
-  const torsoW = 34 * w;
+  const design = look.design ?? 'female';
+  // Silhouette per design: female narrower shoulders, tapered waist,
+  // wider hips; male broader shoulders, straighter torso; neutral between.
+  const shoulderW = 34 * w * (design === 'male' ? 1.14 : design === 'female' ? 0.92 : 1);
+  const waistW = 31 * w * (design === 'female' ? 0.82 : design === 'male' ? 1.02 : 0.94);
+  const hipW = 33 * w * (design === 'female' ? 1.08 : design === 'male' ? 0.94 : 1);
+  const torsoW = shoulderW;
   const cloak = equipped === 'optimizers-cloak';
   const cape = equipped === 'leias-cape';
   const topColor = equipped === 'jasons-shirt' ? '#dc2626' : equipped === 'ambers-hoodie' ? '#f01457' : look.topColor;
@@ -92,18 +120,19 @@ export const AvatarFigure: React.FC<{ look: AvatarLook; equipped?: string | null
       {/* legs / bottoms */}
       {look.bottomStyle === 'skirt' || topStyle === 'dress' ? (
         <>
-          <path d={`M${cx - torsoW} 104 L${cx + torsoW} 104 L${cx + torsoW + 8} 132 L${cx - torsoW - 8} 132 Z`} fill={topStyle === 'dress' ? topColor : look.bottomColor} />
+          <path d={`M${cx - hipW} 104 L${cx + hipW} 104 L${cx + hipW + 8} 132 L${cx - hipW - 8} 132 Z`} fill={topStyle === 'dress' ? topColor : look.bottomColor} />
           <rect x={cx - 13} y={132} width={9} height={28} fill={look.skin} />
           <rect x={cx + 4} y={132} width={9} height={28} fill={look.skin} />
         </>
       ) : look.bottomStyle === 'shorts' ? (
         <>
-          <rect x={cx - torsoW} y={104} width={torsoW * 2} height={20} fill={look.bottomColor} />
+          <rect x={cx - hipW} y={104} width={hipW * 2} height={20} fill={look.bottomColor} />
           <rect x={cx - 14} y={124} width={10} height={36} fill={look.skin} />
           <rect x={cx + 4} y={124} width={10} height={36} fill={look.skin} />
         </>
       ) : (
         <>
+          <rect x={cx - hipW} y={100} width={hipW * 2} height={14} fill={look.bottomColor} />
           <rect x={cx - 15} y={104} width={12} height={56} fill={look.bottomColor} />
           <rect x={cx + 3} y={104} width={12} height={56} fill={look.bottomColor} />
         </>
@@ -115,7 +144,7 @@ export const AvatarFigure: React.FC<{ look: AvatarLook; equipped?: string | null
       <rect x={cx - torsoW - 9} y={60} width={9} height={topStyle === 'tank' ? 44 : 40} rx={4} fill={topStyle === 'tank' ? look.skin : topColor} transform={`rotate(6 ${cx - torsoW} 60)`} />
       <rect x={cx + torsoW} y={60} width={9} height={topStyle === 'tank' ? 44 : 40} rx={4} fill={topStyle === 'tank' ? look.skin : topColor} transform={`rotate(-6 ${cx + torsoW} 60)`} />
       {/* torso */}
-      <path d={`M${cx - torsoW} 56 L${cx + torsoW} 56 L${cx + torsoW - 3} 108 L${cx - torsoW + 3} 108 Z`} fill={topColor} />
+      <path d={`M${cx - shoulderW} 56 L${cx + shoulderW} 56 L${cx + waistW} 108 L${cx - waistW} 108 Z`} fill={topColor} />
       {topStyle === 'hoodie' && (
         <>
           <path d={`M${cx - 13} 52 Q${cx} 66 ${cx + 13} 52 L${cx + 10} 44 Q${cx} 54 ${cx - 10} 44 Z`} fill={topColor} stroke="rgba(0,0,0,.25)" />
@@ -128,11 +157,41 @@ export const AvatarFigure: React.FC<{ look: AvatarLook; equipped?: string | null
       {/* neck + head */}
       <rect x={cx - 5} y={44} width={10} height={12} fill={look.skin} />
       {equipped === 'snoopsters-collar' && <rect x={cx - 9} y={48} width={18} height={6} rx={3} fill="#dc2626" />}
-      <circle cx={cx} cy={32} r={17} fill={look.skin} />
+      {design === 'male'
+        ? <path d={`M${cx - 17} 30 A17 16 0 0 1 ${cx + 17} 30 L${cx + 13} 46 Q${cx} 52 ${cx - 13} 46 Z`} fill={look.skin} />
+        : <circle cx={cx} cy={32} r={17} fill={look.skin} />}
+      {/* facial hair (male / neutral designs) */}
+      {design !== 'female' && look.facialHair === 'beard' && (
+        <path d={`M${cx - 16} 34 Q${cx - 15} 54 ${cx} 56 Q${cx + 15} 54 ${cx + 16} 34 Q${cx + 8} 44 ${cx} 44 Q${cx - 8} 44 ${cx - 16} 34 Z`} fill={look.hairColor} />
+      )}
+      {design !== 'female' && look.facialHair === 'goatee' && (
+        <path d={`M${cx - 7} 42 Q${cx} 56 ${cx + 7} 42 Q${cx} 47 ${cx - 7} 42 Z`} fill={look.hairColor} />
+      )}
+      {design !== 'female' && look.facialHair === 'mustache' && (
+        <path d={`M${cx - 9} 39 Q${cx - 4} 36 ${cx} 39 Q${cx + 4} 36 ${cx + 9} 39 Q${cx + 4} 43 ${cx} 41 Q${cx - 4} 43 ${cx - 9} 39 Z`} fill={look.hairColor} />
+      )}
       {/* face */}
       <circle cx={cx - 6} cy={32} r={1.8} fill="#1c1917" />
       <circle cx={cx + 6} cy={32} r={1.8} fill="#1c1917" />
-      <path d={`M${cx - 5} 40 Q${cx} 44 ${cx + 5} 40`} stroke="#1c1917" strokeWidth={1.8} fill="none" strokeLinecap="round" />
+      {design === 'female' && (
+        <g stroke="#1c1917" strokeWidth={1.4} strokeLinecap="round">
+          <line x1={cx - 9} y1={29} x2={cx - 11} y2={27} />
+          <line x1={cx + 9} y1={29} x2={cx + 11} y2={27} />
+        </g>
+      )}
+      {design === 'female' && (
+        <>
+          <circle cx={cx - 11} cy={38} r={3.4} fill="#f01457" opacity={0.28} />
+          <circle cx={cx + 11} cy={38} r={3.4} fill="#f01457" opacity={0.28} />
+        </>
+      )}
+      {design === 'male' && (
+        <g stroke="#1c1917" strokeWidth={2.6} strokeLinecap="round">
+          <line x1={cx - 10} y1={27} x2={cx - 3} y2={27} />
+          <line x1={cx + 3} y1={27} x2={cx + 10} y2={27} />
+        </g>
+      )}
+      <path d={`M${cx - 5} 40 Q${cx} 44 ${cx + 5} 40`} stroke={design === 'female' ? '#c40f47' : '#1c1917'} strokeWidth={1.8} fill="none" strokeLinecap="round" />
       {/* hair */}
       {look.hairStyle === 'bun' && (
         <>
@@ -236,6 +295,11 @@ export const AvatarCreator: React.FC<{
         </div>
 
         <div className="flex-1 space-y-4 min-w-0">
+          <Row label="Design">
+            {(['female', 'male', 'neutral'] as AvatarDesign[]).map((d) => (
+              <Chip key={d} active={(draft.design ?? 'female') === d} onClick={() => set(designDefaults(d))}>{d}</Chip>
+            ))}
+          </Row>
           <Row label="Skin tone">
             {SKINS.map((c) => <Swatch key={c} color={c} label={`Skin ${c}`} active={draft.skin === c} onClick={() => set({ skin: c })} />)}
           </Row>
@@ -249,6 +313,13 @@ export const AvatarCreator: React.FC<{
               <Chip key={h} active={draft.hairStyle === h} onClick={() => set({ hairStyle: h })}>{h === 'bun' ? 'Messy bun' : h}</Chip>
             ))}
           </Row>
+          {(draft.design ?? 'female') !== 'female' && (
+            <Row label="Facial hair">
+              {(['none', 'beard', 'mustache', 'goatee'] as FacialHair[]).map((f) => (
+                <Chip key={f} active={(draft.facialHair ?? 'none') === f} onClick={() => set({ facialHair: f })}>{f}</Chip>
+              ))}
+            </Row>
+          )}
           <Row label="Hair color">
             {HAIR_COLORS.map((c) => <Swatch key={c} color={c} label={`Hair ${c}`} active={draft.hairColor === c} onClick={() => set({ hairColor: c })} />)}
           </Row>
@@ -283,7 +354,7 @@ export const AvatarCreator: React.FC<{
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wide bg-[#f01457] text-white hover:bg-[#c40f47]">
               <Check className="w-3.5 h-3.5" /> {justSaved && !dirty ? 'Saved ✓' : 'Save my look'}
             </button>
-            <button onClick={() => set(randomLook())}
+            <button onClick={() => set(randomLook(draft.design ?? 'female'))}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wide bg-[#007d7a] text-white hover:bg-[#005c5a]">
               <Shuffle className="w-3.5 h-3.5" /> Randomize
             </button>
