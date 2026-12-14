@@ -18,7 +18,7 @@ export type DashboardTab =
   | 'backup' | 'unlock' | 'cover' | 'identity' | 'tourguide'
   | 'wall' | 'inbox' | 'reminders' | 'search'
   | 'frontmatter' | 'field' | 'expansions' | 'faq' | 'admin'
-  | 'profile' | 'settings' | 'pictures';
+  | 'profile' | 'settings' | 'pictures' | 'world';
 
 interface DoorDef {
   id: DashboardTab;
@@ -100,6 +100,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ user, pointsTotal,
   // from its pre-removal door (label, description, icon, accent).
   const doors: DoorDef[] = [
     { id: 'daily', name: 'Daily Flight Log', description: 'Launch, orbit, landing. Today\'s mess, documented.', icon: Compass, accent: 'from-teal-500 to-teal-700' },
+    { id: 'world', name: 'The OS', description: 'The 2D world in the app — Snoopster, Leia, Ambo, JB, games, and the Field.', icon: DoorOpen, accent: 'from-pink-500 to-amber-500' },
     { id: 'cosmic', name: 'The Cosmic Corner', description: 'Your horoscope + a real natal chart, calculated from your birth data.', icon: Star, accent: 'from-indigo-500 to-purple-700' },
     { id: 'goals', name: 'Big 6 Goals', description: 'Six slots. No more. Choose like it matters.', icon: Flame, accent: 'from-amber-500 to-orange-700', badge: `${goalsCount}/6` },
     { id: 'antigoals', name: 'Anti-Goals', description: 'What you are officially done doing. Cross it out with feeling.', icon: Ban, accent: 'from-stone-500 to-stone-800' },
