@@ -5,6 +5,16 @@ import crypto from "crypto";
 import { GoogleGenAI, Type } from "@google/genai";
 import dotenv from "dotenv";
 import { smtpConfigured, baseUrl, sendMail, verificationEmail, resetEmail } from "./email";
+import {
+  ZODIAC_SIGNS,
+  ZodiacsError,
+  getSignHoroscope,
+  getSkyNow,
+  getPersonalDay,
+  getNatalChart,
+  resolveBirthplace,
+  type BirthInput,
+} from "./zodiacs";
 import { smsConfigured, normalizePhone, sendSms, generateSmsCode } from "./sms";
 import { computeDueReminders, type ReminderSettings } from "./src/lib/reminders";
 import { answerLocalSnoopster, type LocalSnoopsterContext } from "./src/lib/localSnoopster";
@@ -1909,6 +1919,155 @@ const LATEST_APK_URL =
 app.get("/api/app-version", (_req, res) => {
   res.json({ versionCode: LATEST_APK_VERSION_CODE, url: LATEST_APK_URL });
 });
+// ---- Cosmic Corner live sky (Zodiacs, Amber Dec 14, 2026) ----
+// Server-side proxy to the hosted Zodiacs MCP (no key). The client never
+// talks to zodiacs.org directly. Sign horoscopes carry no personal data.
+// Personal readings require explicit consent in the request body; birth
+// details are forwarded for one calculation, never stored, never logged.
+const ZONE_RE = /^[A-Za-z][A-Za-z0-9_+-]*(?:\/[A-Za-z0-9_+-]+){0,3}$/;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME_RE = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+
+function validDateString(value: unknown): string | null {
+  const s = typeof value === "string" ? value.trim() : "";
+  if (!DATE_RE.test(s)) return null;
+  const d = new Date(`${s}T12:00:00Z`);
+  return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== s ? null : s;
+}
+
+function validZone(value: unknown, fallback = "America/Chicago"): string | null {
+  if (value === undefined || value === null || value === "") return fallback;
+  const s = typeof value === "string" ? value.trim() : "";
+  if (!ZONE_RE.test(s) || s.length > 64) return null;
+  try {
+    Intl.DateTimeFormat("en-US", { timeZone: s });
+  } catch {
+    return null;
+  }
+  return s;
+}
+
+function zodiacsFail(res: express.Response, err: unknown) {
+  if (err instanceof ZodiacsError) return res.status(err.status).json({ error: err.message });
+  return res.status(502).json({ error: "Leia's sky line is quiet right now. Try again in a bit." });
+}
+
+/** Parse + validate opt-in birth input. Returns null after sending 400. */
+function parseBirthInput(req: express.Request, res: express.Response): BirthInput | null {
+  const body = req.body || {};
+  if (body.consent !== true) {
+    res.status(400).json({ error: "Leia needs your explicit yes before birth details leave this app." });
+    return null;
+  }
+  const birthDate = validDateString(body.birthDate);
+  if (!birthDate) {
+    res.status(400).json({ error: "Birth date needs to be a real YYYY-MM-DD date." });
+    return null;
+  }
+  // App is 18+; never forward a minor's birth details to a third party.
+  const ageMs = Date.now() - new Date(`${birthDate}T12:00:00Z`).getTime();
+  if (ageMs < 18 * 365.25 * 24 * 60 * 60 * 1000) {
+    res.status(400).json({ error: "Personal sky readings are for adults only." });
+    return null;
+  }
+  const input: BirthInput = { birthDate };
+  if (body.time !== undefined && body.time !== null && body.time !== "") {
+    if (typeof body.time !== "string" || !TIME_RE.test(body.time)) {
+      res.status(400).json({ error: "Birth time needs to be HH:MM, or left blank." });
+      return null;
+    }
+    input.time = body.time;
+  }
+  if (body.zone !== undefined && body.zone !== null && body.zone !== "") {
+    const zone = validZone(body.zone, "");
+    if (!zone) {
+      res.status(400).json({ error: "That birthplace time zone does not look right." });
+      return null;
+    }
+    input.zone = zone;
+  }
+  if (input.time && !input.zone && !body.place) {
+    res.status(400).json({ error: "A birth time needs its birthplace (or time zone) to mean anything." });
+    return null;
+  }
+  const lat = body.latitude, lon = body.longitude;
+  if (lat !== undefined || lon !== undefined) {
+    if (typeof lat !== "number" || typeof lon !== "number" || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+      res.status(400).json({ error: "Birthplace coordinates do not look right." });
+      return null;
+    }
+    input.latitude = Math.round(lat * 100) / 100;
+    input.longitude = Math.round(lon * 100) / 100;
+  }
+  if (body.place !== undefined && body.place !== null && body.place !== "") {
+    const place = typeof body.place === "string" ? body.place.trim() : "";
+    // City/region only — reject anything that smells like a street address.
+    if (!place || place.length > 80 || /\d/.test(place) || /[<>{}[\]\\`]/.test(place)) {
+      res.status(400).json({ error: "Birthplace should be a town or city name, not a street address." });
+      return null;
+    }
+    input.place = place;
+  }
+  return input;
+}
+
+app.get("/api/horoscope", requireAuth, async (req, res) => {
+  const sign = String(req.query.sign || "").toLowerCase();
+  if (!(ZODIAC_SIGNS as readonly string[]).includes(sign)) {
+    return res.status(400).json({ error: "Pick a sign first — Leia does not guess." });
+  }
+  const date = validDateString(req.query.date) || new Date().toISOString().slice(0, 10);
+  const zone = validZone(req.query.zone);
+  if (!zone) return res.status(400).json({ error: "That time zone does not look right." });
+  const focus = ["general", "love", "career"].includes(String(req.query.focus))
+    ? (String(req.query.focus) as "general" | "love" | "career")
+    : "general";
+  const period = req.query.period === "week" ? "week" : "day";
+  try {
+    const data = await getSignHoroscope({ sign: sign as (typeof ZODIAC_SIGNS)[number], date, zone, focus, period });
+    res.json({ source: "zodiacs.org", entertainment: true, data });
+  } catch (err) {
+    zodiacsFail(res, err);
+  }
+});
+
+app.get("/api/horoscope/sky", requireAuth, async (req, res) => {
+  const zone = validZone(req.query.zone);
+  if (!zone) return res.status(400).json({ error: "That time zone does not look right." });
+  try {
+    const data = await getSkyNow(zone);
+    res.json({ source: "zodiacs.org", entertainment: true, data });
+  } catch (err) {
+    zodiacsFail(res, err);
+  }
+});
+
+app.post("/api/horoscope/personal", requireAuth, async (req, res) => {
+  const input = parseBirthInput(req, res);
+  if (!input) return;
+  const date = validDateString(req.body?.date) || new Date().toISOString().slice(0, 10);
+  const currentZone = validZone(req.body?.currentZone);
+  if (!currentZone) return res.status(400).json({ error: "That time zone does not look right." });
+  try {
+    const resolved = await resolveBirthplace(input);
+    const data = await getPersonalDay({ ...resolved, date, currentZone });
+    res.json({ source: "zodiacs.org", entertainment: true, stored: false, data });
+  } catch (err) {
+    zodiacsFail(res, err);
+  }
+});
+
+app.post("/api/horoscope/chart", requireAuth, async (req, res) => {
+  const input = parseBirthInput(req, res);
+  if (!input) return;
+  try {
+    const data = await getNatalChart(input);
+    res.json({ source: "zodiacs.org", entertainment: true, stored: false, data });
+  } catch (err) {
+    zodiacsFail(res, err);
+  }
+});
+
 app.get("/api/faq", requireAuth, (_req, res) => {
   const list = [...(db.faqQuestions || [])].sort((a, b) => b.created_at.localeCompare(a.created_at));
   res.json(list);

@@ -5,6 +5,7 @@ import { computeRealPlacements, RealPlacements } from '../lib/natalChart';
 import { meaningFor, NEW_MOON_NOTE } from '../data/natalMeanings';
 import { localDateKey } from '../lib/dates';
 import { Sparkles, Moon, Sunrise, Cake } from 'lucide-react';
+import { LeiaSkyCard } from './LeiaSkyCard';
 
 interface CosmicCornerViewProps {
   user: UserProfile;
@@ -163,7 +164,7 @@ export const CosmicCornerView: React.FC<CosmicCornerViewProps> = ({ user, onEdit
           Horoscope &amp; Natal Chart <span className="text-indigo-500">✨</span>
         </h2>
         <p className="text-xs sm:text-sm text-stone-600 dark:text-stone-400 mt-1">
-          The daily horoscope is written by the app, for fun — not fate. The natal chart is calculated from your birth date, time, and place with a real ephemeris, right on your device.
+          The daily horoscope is written by the app, for fun — not fate. Leia&rsquo;s live sky below reads real sky positions via zodiacs.org; your birth details only travel there if you check the consent box, and nothing is stored. The natal chart is calculated from your birth date, time, and place with a real ephemeris, right on your device.
         </p>
 
         {/* Tabs */}
@@ -271,6 +272,11 @@ export const CosmicCornerView: React.FC<CosmicCornerViewProps> = ({ user, onEdit
             </div>
           )}
         </>
+      )}
+
+      {/* Leia's live sky — Zodiacs via server proxy, opt-in personal data */}
+      {tab === 'horoscope' && (
+        <LeiaSkyCard user={user} initialSign={sign ? sign.name.toLowerCase() : null} />
       )}
 
       {/* NATAL CHART TAB — real ephemeris, calculated on-device */}

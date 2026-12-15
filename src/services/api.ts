@@ -1532,6 +1532,50 @@ export const api = {
     if (networkFailed) enqueueOutbox('DELETE', `/api/flight-crew/${id}`);
   },
 
+  // ---- Cosmic Corner live sky (Zodiacs via server proxy) ----
+  // Sign horoscopes carry no personal data. Personal readings send birth
+  // details only when the caller passes consent: true (the UI checkbox);
+  // the server forwards them for one calculation and stores nothing.
+  async horoscope(sign: string, date: string, zone: string, focus = 'general', period = 'day'): Promise<any> {
+    const q = new URLSearchParams({ sign, date, zone, focus, period });
+    const res = await req(`/api/horoscope?${q.toString()}`);
+    const body = await res.json().catch(() => ({} as any));
+    if (!res.ok) throw new Error(body.error || 'Leia\'s sky line is quiet right now.');
+    return body.data;
+  },
+
+  async horoscopePersonal(payload: {
+    consent: true;
+    birthDate: string;
+    time?: string;
+    place?: string;
+    date: string;
+    currentZone: string;
+  }): Promise<any> {
+    const res = await req('/api/horoscope/personal', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+    const body = await res.json().catch(() => ({} as any));
+    if (!res.ok) throw new Error(body.error || 'Leia\'s sky line is quiet right now.');
+    return body.data;
+  },
+
+  async horoscopeChart(payload: {
+    consent: true;
+    birthDate: string;
+    time?: string;
+    place?: string;
+  }): Promise<any> {
+    const res = await req('/api/horoscope/chart', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+    const body = await res.json().catch(() => ({} as any));
+    if (!res.ok) throw new Error(body.error || 'Leia\'s sky line is quiet right now.');
+    return body.data;
+  },
+
   // ---- Community FAQ board ----
   async faqList(): Promise<FaqQuestion[]> {
     const res = await req('/api/faq');
