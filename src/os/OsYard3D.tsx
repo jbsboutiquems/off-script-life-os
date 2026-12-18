@@ -530,6 +530,7 @@ export const OsYard3D: React.FC<Props> = ({ state, onAction, onFlat, onWebGLFail
       cape: stateRef.current.equippedItem ? '#6d28d9' : undefined,
     });
     player.group.position.set(0, 0, 7.5);
+    camera.position.set(0, 9.5, 21.5);
     player.group.rotation.y = Math.PI; // face the fire pit (north)
     scene.add(player.group);
 
@@ -703,15 +704,18 @@ export const OsYard3D: React.FC<Props> = ({ state, onAction, onFlat, onWebGLFail
         pos.needsUpdate = true;
       }
 
-      // third-person follow camera
-      const camDist = 10.5, camHeight = 6.4;
+      // third-person follow camera. Phone-width canvas: pull back and
+      // up, and look past the avatar so the yard (not her back) fills
+      // the frame and the HUD does not sit on the fire pit.
+      const narrow = camera.aspect < 1;
+      const camDist = narrow ? 14 : 10.5, camHeight = narrow ? 9.5 : 6.4;
       const desired = new THREE.Vector3(
         p.x + Math.sin(yaw) * camDist,
         camHeight,
         p.z + Math.cos(yaw) * camDist,
       );
       camera.position.lerp(desired, Math.min(1, dt * 4.5));
-      camera.lookAt(p.x, 1.5, p.z);
+      camera.lookAt(p.x - Math.sin(yaw) * 2.4, 1.1, p.z - Math.cos(yaw) * 2.4);
 
       renderer.render(scene, camera);
     };
