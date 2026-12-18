@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useRef, useState } from 'react';
 import { UserProfile } from '../types';
 import { AskSnoopsterView } from './AskSnoopsterView';
 import { CosmicCornerView } from './CosmicCornerView';
@@ -13,6 +13,13 @@ import { LeiaDeck } from '../os/LeiaDeck';
 import { BrainGames } from '../os/BrainGames';
 import { AvatarCreator } from '../os/AvatarCreator';
 import { Jukebox } from '../os/Jukebox';
+import type { YardAction } from '../os/OsYard3D';
+
+// 3D yard lazy-loads (Three.js chunk) only when The OS hub opens in
+// 3D mode — dashboard and /try first load never carry it.
+const OsYard3D = lazy(() => import('../os/OsYard3D').then((m) => ({ default: m.OsYard3D })));
+
+const YARD_MODE_KEY = 'lifeos-os-yard-mode';
 
 interface OsHubViewProps {
   user: UserProfile;
@@ -35,6 +42,26 @@ type Spot = 'hub' | 'avatar' | Resident;
 export const OsHubView: React.FC<OsHubViewProps> = ({ user, onNavigate, onSaveProfile }) => {
   const [spot, setSpot] = useState<Spot>('hub');
   const { state, markMission, recordFind, recordScore, setAvatar, equipItem } = useOsState();
+  // 3D yard is the front door (Dec 18 2026); flat yard stays as a
+  // permanent fallback toggle + automatic WebGL-fail fallback.
+  const [yardMode, setYardMode] = useState<'3d' | 'flat'>(() => {
+    try { return localStorage.getItem(YARD_MODE_KEY) === 'flat' ? 'flat' : '3d'; } catch { return '3d'; }
+  });
+  const setMode = (m: '3d' | 'flat') => {
+    setYardMode(m);
+    try { localStorage.setItem(YARD_MODE_KEY, m); } catch { /* private mode */ }
+  };
+  const boardRef = useRef<HTMLDivElement>(null);
+  const gamesRef = useRef<HTMLDivElement>(null);
+  const leaderboardRef = useRef<HTMLDivElement>(null);
+  const scrollTo = (ref: React.RefObject<HTMLDivElement | null>) =>
+    ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const onYardAction = (a: YardAction) => {
+    if (a === 'board') scrollTo(boardRef);
+    else if (a === 'games') scrollTo(gamesRef);
+    else if (a === 'leaderboard') scrollTo(leaderboardRef);
+    else setSpot(a);
+  };
 
   const back = (
     <button onClick={() => setSpot('hub')}
@@ -58,10 +85,33 @@ export const OsHubView: React.FC<OsHubViewProps> = ({ user, onNavigate, onSavePr
 
       {spot === 'hub' && (
         <>
-          <OsYard state={state} onResident={setSpot} onAvatar={() => setSpot('avatar')} />
-          <MissionBoard state={state} onMark={markMission} />
-          <BrainGames best={state.gameBest} onScore={recordScore} />
-          <LeaderboardCloak state={state} playerName={(user as { displayName?: string; name?: string }).displayName ?? (user as { name?: string }).name ?? 'Ambo'} />
+          {yardMode === '3d' ? (
+            <Suspense fallback={
+              <div className="rounded-3xl border-2 border-stone-800 bg-[#0b1e3f] text-teal-100 text-center py-16 font-mono-code text-xs uppercase tracking-widest">
+                Waking up the khaos…
+              </div>
+            }>
+              <OsYard3D state={state} onAction={onYardAction}
+                onFlat={() => setMode('flat')} onWebGLFail={() => setMode('flat')} />
+            </Suspense>
+          ) : (
+            <>
+              <OsYard state={state} onResident={setSpot} onAvatar={() => setSpot('avatar')} />
+              <button onClick={() => setMode('3d')}
+                className="w-full py-2.5 rounded-2xl bg-[#0b1e3f] text-teal-100 text-xs font-black uppercase tracking-widest">
+                🌙 Walk the 3D yard
+              </button>
+            </>
+          )}
+          <div ref={boardRef} className="scroll-mt-24">
+            <MissionBoard state={state} onMark={markMission} />
+          </div>
+          <div ref={gamesRef} className="scroll-mt-24">
+            <BrainGames best={state.gameBest} onScore={recordScore} />
+          </div>
+          <div ref={leaderboardRef} className="scroll-mt-24">
+            <LeaderboardCloak state={state} playerName={(user as { displayName?: string; name?: string }).displayName ?? (user as { name?: string }).name ?? 'Ambo'} />
+          </div>
           <section className="flex flex-wrap gap-2">
             <button onClick={() => onNavigate('field')} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-stone-100 dark:bg-white/10 text-stone-700 dark:text-stone-200">
               <MapPin className="w-3.5 h-3.5" /> The Field
