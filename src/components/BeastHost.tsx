@@ -80,7 +80,7 @@ export const BeastHost: React.FC<{ buddy: BuddyProfile | null }> = ({ buddy }) =
         {toasts.map(t => (
           <div
             key={t.id}
-            className="pointer-events-auto flex items-center gap-2 px-4 py-2.5 rounded-2xl text-sm font-bold text-white shadow-xl border border-white/20"
+            className="pointer-events-none flex items-center gap-2 px-4 py-2.5 rounded-2xl text-sm font-bold text-white shadow-xl border border-white/20"
             style={{
               background: t.kind === 'stage-up' && t.stage >= 3
                 ? 'linear-gradient(135deg, #3a5a12, #0c1206)'
@@ -102,7 +102,7 @@ export const BeastHost: React.FC<{ buddy: BuddyProfile | null }> = ({ buddy }) =
                   t.action!.run();
                   setToasts(prev => prev.filter(x => x.id !== t.id));
                 }}
-                className="ml-1 shrink-0 px-2.5 py-1 rounded-full text-xs font-black uppercase tracking-wide bg-[#b6ff2e] text-[#0c1206] hover:brightness-110 transition"
+                className="pointer-events-auto ml-1 shrink-0 px-2.5 py-1 rounded-full text-xs font-black uppercase tracking-wide bg-[#b6ff2e] text-[#0c1206] hover:brightness-110 transition"
               >
                 {t.action.label}
               </button>

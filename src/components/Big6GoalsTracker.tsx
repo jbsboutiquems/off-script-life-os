@@ -139,6 +139,12 @@ export const Big6GoalsTracker: React.FC<Big6GoalsTrackerProps> = ({
   ]);
 
   const effectiveAntiGoals = antiGoals !== undefined ? antiGoals : localAntiGoals;
+  // QA Dec 18: the four seeded examples must never pose as the visitor's
+  // own history. They are samples until replaced/deleted.
+  const SAMPLE_ANTI_GOAL_IDS = ['antigoal_01', 'antigoal_02', 'antigoal_03', 'antigoal_04'];
+  const showingSampleAntiGoals =
+    effectiveAntiGoals.length > 0 &&
+    effectiveAntiGoals.every((ag) => SAMPLE_ANTI_GOAL_IDS.includes(ag.id));
 
   const [isAddingAntiGoal, setIsAddingAntiGoal] = useState(false);
   const [antiTitle, setAntiTitle] = useState('');
@@ -620,6 +626,13 @@ export const Big6GoalsTracker: React.FC<Big6GoalsTrackerProps> = ({
             </span>
           </div>
         </div>
+
+        {showingSampleAntiGoals && (
+          <p className="text-xs text-stone-600 dark:text-stone-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/50 rounded-2xl px-4 py-3">
+            <strong>Sample anti-goals</strong> — examples to get you started, not your history.
+            Delete the ones that aren't yours and commit to your own.
+          </p>
+        )}
 
         {/* Inline Anti-Goal Creator Form */}
         {isAddingAntiGoal && (

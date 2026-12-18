@@ -762,9 +762,14 @@ export default function App() {
     : activeTab === 'diagnostic' ? 'snoopster'
     : activeTab === 'field' && FIELD_ENABLED ? 'field'
     : activeTab === 'world' ? 'world'
-    : 'daily';
+    : activeTab === 'daily' ? 'daily'
+    : 'dashboard';
 
   const handleSelectSection = (s: FolderSection) => {
+    // QA Dec 18: the Daily tab must open the Daily Flight Log itself
+    // (same target as its dashboard door), not just highlight over the
+    // dashboard. World tab and The OS door already share 'world'.
+    if (s === 'daily') { setCurrentDate(localDateKey()); setActiveTab('daily'); return; }
     setActiveTab(
       s === 'wall' ? 'wall'
       : s === 'dms' ? 'inbox'
@@ -824,6 +829,7 @@ export default function App() {
         onLogout={() => handleLogout()}
         buddy={buddy}
         onOpenBuddy={() => setBuddyCreatorOpen(true)}
+        isVisitor={TRIAL_DEMO}
       />
 
       {/* Folder-divider navigation */}
@@ -888,16 +894,21 @@ export default function App() {
               unreadCount={unreadCount}
               onOpen={onOpenDashboardDoor}
               onSaveProfile={handleSaveProfile}
+              isVisitor={TRIAL_DEMO}
               todayMission={(() => {
                 const todayKey = localDateKey();
                 const todaysEntry =
                   allEntries.find((e) => e.entry_date === todayKey) ||
                   (currentDate === todayKey ? dailyEntry : null);
+                const savedEntry = allEntries.find((e) => e.entry_date === todayKey);
                 return {
                   morningIntention: todaysEntry?.morning_intention || '',
                   middayCheckin: todaysEntry?.midday_checkin || '',
                   eveningNotes: todaysEntry?.evening_notes || '',
-                  khaosScore: todaysEntry?.khaos_score || 5,
+                  // QA Dec 18: no saved entry = no score yet. The blank
+                  // entry's slider default (5) must not pose as a rating
+                  // next to a brand-new visitor's zeroes.
+                  khaosScore: savedEntry ? savedEntry.khaos_score : null,
                 };
               })()}
             />
@@ -1270,7 +1281,7 @@ export default function App() {
 
       {/* FLOATING TOAST NOTIFICATION */}
       {toastMessage && (
-        <div className="fixed bottom-5 right-5 z-50 bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-xl text-xs font-mono-code flex items-center space-x-2 border border-stone-700 shadow-[0_0_28px_rgba(234,71,152,0.28)] animate-fade-in print:hidden">
+        <div className="pointer-events-none fixed bottom-5 right-5 z-50 bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-xl text-xs font-mono-code flex items-center space-x-2 border border-stone-700 shadow-[0_0_28px_rgba(234,71,152,0.28)] animate-fade-in print:hidden">
           <span className="w-2 h-2 rounded-full bg-emerald-400" />
           <span>{toastMessage}</span>
         </div>

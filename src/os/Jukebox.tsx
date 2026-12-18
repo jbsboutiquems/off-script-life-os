@@ -71,6 +71,8 @@ export const Jukebox: React.FC<{ compact: boolean }> = ({ compact }) => {
   const hostRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<YtPlayer | null>(null);
   const [ready, setReady] = useState(false);
+  const [pendingPlay, setPendingPlay] = useState(false);
+  const pendingPlayRef = useRef(false);
   const [playing, setPlaying] = useState(false);
   const [started, setStarted] = useState(false);
   const [title, setTitle] = useState('');
@@ -100,6 +102,15 @@ export const Jukebox: React.FC<{ compact: boolean }> = ({ compact }) => {
             e.target.setVolume(loadPrefs().volume);
             if (loadPrefs().shuffle) e.target.setShuffle(true);
             setReady(true);
+            // QA Dec 18: a play tap that landed while YouTube was still
+            // loading starts playback the moment the player is ready,
+            // instead of the tap being swallowed by a disabled button.
+            if (pendingPlayRef.current) {
+              pendingPlayRef.current = false;
+              setPendingPlay(false);
+              e.target.playVideo();
+              setStarted(true);
+            }
           },
           onStateChange: (e: { data: number; target: YtPlayer }) => {
             const YT = window.YT;
@@ -146,7 +157,12 @@ export const Jukebox: React.FC<{ compact: boolean }> = ({ compact }) => {
 
   const togglePlay = () => {
     const p = playerRef.current;
-    if (!p) return;
+    if (!ready || !p) {
+      // Queue the intent; onReady fires it. Second tap cancels the queue.
+      pendingPlayRef.current = !pendingPlayRef.current;
+      setPendingPlay(pendingPlayRef.current);
+      return;
+    }
     if (playing) p.pauseVideo();
     else { p.playVideo(); setStarted(true); }
   };
@@ -166,7 +182,7 @@ export const Jukebox: React.FC<{ compact: boolean }> = ({ compact }) => {
         className="p-2 rounded-full bg-white/10 text-white disabled:opacity-40 hover:bg-white/20">
         <SkipBack className="w-4 h-4" />
       </button>
-      <button onClick={togglePlay} disabled={!ready} aria-label={playing ? 'Pause' : 'Play'}
+      <button onClick={togglePlay} aria-label={playing ? 'Pause' : 'Play'}
         className="p-2.5 rounded-full bg-[#f01457] text-white disabled:opacity-40 hover:bg-[#c40f47]">
         {playing ? <Pause className="w-5 h-5" /> : <Play className="w-5 h-5" />}
       </button>
@@ -208,13 +224,13 @@ export const Jukebox: React.FC<{ compact: boolean }> = ({ compact }) => {
           : 'relative w-full max-w-xl mx-auto aspect-video rounded-2xl overflow-hidden bg-black'}>
           <div ref={hostRef} className="absolute inset-0 [&>iframe]:w-full [&>iframe]:h-full" />
           {!started && (
-            <button onClick={togglePlay} disabled={!ready} aria-label="Start the playlist"
-              className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-black/60 text-white disabled:opacity-70">
+            <button onClick={togglePlay} aria-label="Start the playlist"
+              className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-black/60 text-white">
               <span className="p-3 rounded-full bg-[#f01457]">
                 <Play className="w-6 h-6" />
               </span>
               <span className="text-[11px] font-mono-code font-bold uppercase tracking-widest">
-                {ready ? 'Start the playlist' : 'Loading the jukebox…'}
+                {pendingPlay ? 'Starting…' : 'Start the playlist'}
               </span>
             </button>
           )}

@@ -2011,7 +2011,10 @@ function parseBirthInput(req: express.Request, res: express.Response): BirthInpu
   return input;
 }
 
-app.get("/api/horoscope", requireAuth, async (req, res) => {
+// QA Dec 18: sign horoscopes carry no personal data, so they are public —
+// requiring auth made Leia's live sky fail for every /try visitor (401).
+// Personal readings + natal chart below stay behind requireAuth + consent.
+app.get("/api/horoscope", async (req, res) => {
   const sign = String(req.query.sign || "").toLowerCase();
   if (!(ZODIAC_SIGNS as readonly string[]).includes(sign)) {
     return res.status(400).json({ error: "Pick a sign first — Leia does not guess." });
@@ -2031,7 +2034,7 @@ app.get("/api/horoscope", requireAuth, async (req, res) => {
   }
 });
 
-app.get("/api/horoscope/sky", requireAuth, async (req, res) => {
+app.get("/api/horoscope/sky", async (req, res) => {
   const zone = validZone(req.query.zone);
   if (!zone) return res.status(400).json({ error: "That time zone does not look right." });
   try {

@@ -5,7 +5,7 @@ import { FIELD_ENABLED } from '../lib/fieldStaging';
 // Snoopster's face — same avatar as the chat screen.
 const SNOOPSTER_AVATAR = `${import.meta.env.BASE_URL}snoopster-avatar.jpg`;
 
-export type FolderSection = 'daily' | 'wall' | 'dms' | 'snoopster' | 'field' | 'world';
+export type FolderSection = 'daily' | 'wall' | 'dms' | 'snoopster' | 'field' | 'world' | 'dashboard';
 
 interface FolderTabsProps {
   activeSection: FolderSection;
@@ -92,7 +92,11 @@ export const FolderTabs: React.FC<FolderTabsProps> = ({
   return (
     <div className="border-b-2 border-stone-200 dark:border-white/10 bg-cream-canvas/80 dark:bg-transparent print:hidden">
       <div className="relative" ref={menuRef}>
-      <div className="max-w-7xl mx-auto px-2 sm:px-6 flex items-end gap-1 pt-2 overflow-x-auto scroll-smooth scroll-px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      {/* QA Dec 18: bell + hamburger live OUTSIDE the scrolling tab strip
+          (fixed at the right) so tabs scroll beneath a stable edge instead
+          of pushing controls — and each other — off-screen at phone width. */}
+      <div className="max-w-7xl mx-auto px-2 sm:px-6 flex items-end gap-1 pt-2">
+      <div className="flex flex-1 min-w-0 items-end gap-1 overflow-x-auto scroll-smooth scroll-px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {visibleFolders.map(({ id, label, icon: Icon, avatar }) => {
           const active = activeSection === id;
           return (
@@ -100,7 +104,7 @@ export const FolderTabs: React.FC<FolderTabsProps> = ({
               key={id}
               ref={(el) => { tabRefs.current[id] = el; }}
               onClick={() => onSelect(id)}
-              className={`relative flex shrink-0 items-center gap-1.5 px-3 sm:px-5 pt-2.5 rounded-t-2xl text-sm font-black uppercase tracking-wider transition-all whitespace-nowrap
+              className={`relative flex shrink-0 touch-manipulation items-center gap-1 sm:gap-1.5 px-2.5 sm:px-5 pt-2.5 rounded-t-2xl text-xs sm:text-sm font-black uppercase tracking-wide sm:tracking-wider transition-all whitespace-nowrap
                 ${active
                   ? 'pb-3 -mb-0.5 bg-gradient-to-b from-[#60d0f8] to-[#ea4798] text-white shadow-lg z-10'
                   : 'pb-2 bg-stone-200/70 dark:bg-white/5 text-stone-500 dark:text-stone-400 hover:bg-stone-300/70 dark:hover:bg-white/10 hover:text-stone-700 dark:hover:text-stone-200'
@@ -118,7 +122,8 @@ export const FolderTabs: React.FC<FolderTabsProps> = ({
             </button>
           );
         })}
-        <div className="ml-auto pb-1.5 flex shrink-0 items-center gap-1">
+      </div>
+        <div className="pb-1.5 flex shrink-0 items-center gap-1">
           {rightSlot}
           <button
             onClick={() => setMenuOpen(o => !o)}

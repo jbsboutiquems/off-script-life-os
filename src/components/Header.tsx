@@ -24,13 +24,15 @@ interface HeaderProps {
   onLogout: () => void;
   buddy?: BuddyProfile | null;
   onOpenBuddy?: () => void;
+  /** Trial visitor: no account, so no Log out (QA Dec 18). */
+  isVisitor?: boolean;
 }
 
 export const Header: React.FC<HeaderProps> = ({
   username, profilePicture, pointsTotal, activeTab, theme, dueCount, unreadCount,
   toggleTheme, onDashboard, onOpenProfile, onOpenPoints,
   onOpenSearch, onOpenInbox, onOpenReminders, onLogout,
-  buddy, onOpenBuddy
+  buddy, onOpenBuddy, isVisitor
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -73,7 +75,7 @@ export const Header: React.FC<HeaderProps> = ({
           all in light mode and the blur bled scrolling content through it).
           Solid cream-canvas in light mode, no backdrop blur in either theme. */}
       <header className="sticky top-0 z-40 bg-cream-canvas dark:bg-[#000a15]/95 border-b-2 border-stone-800 dark:border-amber-400/30 pt-[env(safe-area-inset-top)]">
-        <div className="max-w-7xl mx-auto px-3 sm:px-4 py-2.5 flex items-center justify-between gap-2">
+        <div className="max-w-7xl mx-auto px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
           {/* Left: brand + dashboard */}
           <div className="flex items-center gap-2 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-rose-600 to-amber-600 text-white flex items-center justify-center text-lg font-bold border-2 border-stone-800 dark:border-white/20 shadow-sm flex-shrink-0">
@@ -92,7 +94,7 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
 
           {/* Right: search, bells, points, theme, user menu */}
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="flex items-center gap-1 sm:gap-2 min-w-0 ml-auto">
             <button
               onClick={onOpenSearch}
               className={iconBtn(activeTab === 'search')}
@@ -154,7 +156,7 @@ export const Header: React.FC<HeaderProps> = ({
             <div className="relative" ref={menuRef}>
               <button
                 onClick={() => setMenuOpen((o) => !o)}
-                className="flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl bg-stone-200 dark:bg-white/10 text-stone-700 dark:text-stone-200 hover:bg-stone-300 dark:hover:bg-white/20 transition-colors text-xs font-bold font-mono-code max-w-[130px] sm:max-w-[180px]"
+                className="flex shrink-0 items-center gap-1 px-2 sm:px-3 py-1.5 rounded-xl bg-stone-200 dark:bg-white/10 text-stone-700 dark:text-stone-200 hover:bg-stone-300 dark:hover:bg-white/20 transition-colors text-xs font-bold font-mono-code max-w-[120px] sm:max-w-[180px]"
                 title="Your menu"
               >
                 <UserAvatar picture={profilePicture} name={username} size={24} />
@@ -169,12 +171,18 @@ export const Header: React.FC<HeaderProps> = ({
                   >
                     <User className="w-4 h-4" /> Profile
                   </button>
-                  <button
-                    onClick={() => { setMenuOpen(false); onLogout(); }}
-                    className="w-full flex items-center gap-2 px-3.5 py-2.5 text-xs font-bold text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 border-t border-stone-200 dark:border-white/10"
-                  >
-                    <LogOut className="w-4 h-4" /> Log out
-                  </button>
+                  {isVisitor ? (
+                    <p className="px-3.5 py-2.5 text-[11px] leading-relaxed text-stone-500 dark:text-stone-400 border-t border-stone-200 dark:border-white/10">
+                      Visitor mode — no account, nothing to log out of. Saves stay on this device; the free app keeps them for real.
+                    </p>
+                  ) : (
+                    <button
+                      onClick={() => { setMenuOpen(false); onLogout(); }}
+                      className="w-full flex items-center gap-2 px-3.5 py-2.5 text-xs font-bold text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 border-t border-stone-200 dark:border-white/10"
+                    >
+                      <LogOut className="w-4 h-4" /> Log out
+                    </button>
+                  )}
                 </div>
               )}
             </div>

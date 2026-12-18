@@ -33,7 +33,7 @@ export interface TodayMissionSummary {
   morningIntention: string;
   middayCheckin: string;
   eveningNotes: string;
-  khaosScore: number;
+  khaosScore: number | null;
 }
 
 interface DashboardViewProps {
@@ -49,16 +49,18 @@ interface DashboardViewProps {
   todayMission?: TodayMissionSummary | null;
   /** Lets the profile-picture nudge save. Optional — without it the nudge only links to Profile. */
   onSaveProfile?: (profile: Partial<UserProfile>) => void;
+  /** Trial visitor: show the visitor-limits note (QA Dec 18). */
+  isVisitor?: boolean;
 }
 
-export const DashboardView: React.FC<DashboardViewProps> = ({ user, pointsTotal, goalsCount, crewCount, streak, dueCount, unreadCount, onOpen, todayMission, onSaveProfile }) => {
+export const DashboardView: React.FC<DashboardViewProps> = ({ user, pointsTotal, goalsCount, crewCount, streak, dueCount, unreadCount, onOpen, todayMission, onSaveProfile, isVisitor }) => {
   // Profile-picture nudge (Amber, Nov 27, 2026): one dismissible card until
   // the user has a picture. Dismissal is per-device; the picture itself is
   // saved server-side, so the card never reappears once one is set.
   const [picNudgeDismissed, setPicNudgeDismissed] = useState(() => {
     try { return localStorage.getItem(`offscript_pic_nudge_dismissed:${user.id}`) === '1'; } catch { return false; }
   });
-  const showPicNudge = !user.profile_picture && !picNudgeDismissed;
+  const showPicNudge = !user.profile_picture && !picNudgeDismissed && (pointsTotal > 0 || streak > 0);
   const dismissPicNudge = () => {
     setPicNudgeDismissed(true);
     try { localStorage.setItem(`offscript_pic_nudge_dismissed:${user.id}`, '1'); } catch { /* ignore */ }
@@ -135,7 +137,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ user, pointsTotal,
               Launch (morning) · Orbit (midday) · Landing (evening) — plus your khaos score.
               {todayMission ? (
                 <>
-                  {' '}Launch: {todayMission.morningIntention ? 'set' : 'not set yet'} · Orbit: {todayMission.middayCheckin ? 'checked in' : 'not yet'} · Landing: {todayMission.eveningNotes ? 'written' : 'not yet'} · Khaos {todayMission.khaosScore}/10.
+                  {' '}Launch: {todayMission.morningIntention ? 'set' : 'not set yet'} · Orbit: {todayMission.middayCheckin ? 'checked in' : 'not yet'} · Landing: {todayMission.eveningNotes ? 'written' : 'not yet'} · {todayMission.khaosScore === null ? 'Khaos not rated yet' : `Khaos ${todayMission.khaosScore}/10`}.
                 </>
               ) : (
                 <> Open the daily pages to fill them in.</>
@@ -154,7 +156,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ user, pointsTotal,
         </div>
       </section>
 
-      {/* Profile-picture nudge — one dismissible card until a picture is set. */}
+      {isVisitor && (
+        <p className="text-xs text-stone-500 dark:text-stone-400 bg-white dark:bg-[#02142e] border border-stone-200 dark:border-white/10 rounded-2xl px-4 py-3">
+          <strong className="text-slate-900 dark:text-cream-canvas">Visitor mode:</strong> look around free, no account needed.
+          Anything you save here stays on this device/browser only. Ask Snoopster, posting, and DMs live in the free app.
+        </p>
+      )}
+
+      {/* Profile-picture nudge — one dismissible card until a picture is set.
+          QA Dec 18: deferred until after the first save (points/streak > 0)
+          so it never greets a brand-new visitor before they've done anything. */}
       {showPicNudge && (
         <section className="bg-white dark:bg-[#02142e] border-2 border-dashed border-rose-300 dark:border-rose-400/40 rounded-3xl p-5 shadow-sm">
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -207,6 +218,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ user, pointsTotal,
           🔥 {streak === 1 ? '1 day of showing up. The streak is unhinged.' : `${streak} days of showing up. The streak is unhinged.`}
           {' '}No jumbled tabs. No decision fatigue. Just doors.
         </p>
+        {pointsTotal === 0 && streak === 0 && (
+          <p className="text-xs text-teal-300 mt-2">
+            First move: open today's pages and write one line. That's day one — the zeroes don't stand a chance.
+          </p>
+        )}
         {accountCount !== null && (
           <p className="text-xs text-teal-300 mt-3 flex items-center gap-1.5">
             <Users className="w-3.5 h-3.5" />
@@ -223,7 +239,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ user, pointsTotal,
             <button
               key={door.id}
               onClick={() => onOpen(door.id)}
-              className="group text-left bg-white dark:bg-[#02142e] border-2 border-stone-200 dark:border-white/10 hover:border-stone-800 dark:hover:border-amber-400/60 rounded-2xl p-5 shadow-xs hover:shadow-md transition-all hover:-translate-y-0.5"
+              className="group relative z-0 touch-manipulation scroll-mt-44 text-left bg-white dark:bg-[#02142e] border-2 border-stone-200 dark:border-white/10 hover:border-stone-800 dark:hover:border-amber-400/60 rounded-2xl p-5 shadow-xs hover:shadow-md transition-all hover:-translate-y-0.5"
             >
               <div className="flex items-start justify-between">
                 <div className={`w-11 h-11 rounded-xl bg-gradient-to-br ${door.accent} text-white flex items-center justify-center shadow-sm border border-black/10`}>

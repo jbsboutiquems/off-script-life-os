@@ -206,6 +206,27 @@ export const DailyOSView: React.FC<DailyOSViewProps> = ({
     (Date.UTC(viewedYear, 11, 31) - Date.UTC(viewedYear, 0, 0)) / 86400000
   );
 
+  // QA Dec 18: persistent saved state. After a reload the entry comes
+  // back locked/full but the button used to reset to "Save Day". If the
+  // saved entry has content and the form still matches it, say so.
+  const entryHasContent = Boolean(
+    entry.morning_intention || entry.midday_checkin || entry.evening_notes ||
+    entry.today_i_am || entry.anchor_question_answer ||
+    (entry.priorities || []).some((p) => p?.trim()),
+  );
+  const formMatchesEntry =
+    morningIntention === (entry.morning_intention || '') &&
+    todayIAm === (entry.today_i_am || '') &&
+    anchorAnswer === (entry.anchor_question_answer || '') &&
+    priority0 === (entry.priorities?.[0] || '') &&
+    priority1 === (entry.priorities?.[1] || '') &&
+    priority2 === (entry.priorities?.[2] || '') &&
+    middayCheckin === (entry.midday_checkin || '') &&
+    eveningNotes === (entry.evening_notes || '') &&
+    microDareCompleted === Boolean(entry.micro_dare_completed) &&
+    microDareNotes === (entry.micro_dare_notes || '');
+  const showSavedState = isSavedNotice || (entryHasContent && formMatchesEntry);
+
   const handleSave = () => {
     onSaveEntry({
       morning_intention: morningIntention,
@@ -399,7 +420,7 @@ export const DailyOSView: React.FC<DailyOSViewProps> = ({
               className="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-900 hover:bg-black text-white text-xs font-bold rounded-lg shadow-xs transition-colors print:hidden"
             >
               <Save className="w-3.5 h-3.5" />
-              <span>{isSavedNotice ? 'Saved!' : 'Save Day'}</span>
+              <span>{isSavedNotice ? 'Saved!' : showSavedState ? 'Saved ✓' : 'Save Day'}</span>
             </button>
           </div>
         </div>
@@ -866,7 +887,7 @@ export const DailyOSView: React.FC<DailyOSViewProps> = ({
             onClick={handleSave}
             className="text-xs font-bold text-stone-900 underline hover:text-rose-600 whitespace-nowrap"
           >
-            Save All Sections
+            {showSavedState ? 'Saved ✓' : 'Save All Sections'}
           </button>
         </div>
       </div>
