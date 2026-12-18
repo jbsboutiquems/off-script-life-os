@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { getHolidayForDate } from '../data/holidays';
 import { localDateKey } from '../lib/dates';
@@ -19,6 +19,13 @@ import type { Resident } from './OsYard';
  * Homes and residents NEVER fade; yard dressing desaturates with
  * the player's colour level (Big Plan drain). Single-player.
  * Doors open the existing screens unchanged — this is a front porch.
+ *
+ * Phase 2 (Dec 18 2026, Amber: "Keep building on the branch"):
+ * resident dialogue + walk-up prompts, Find Snoopster hiding in the
+ * yard itself (one awarded find/day, same award as the courtyard
+ * game), daily scavenger props (5/day, seeded by date, +5 XP each,
+ * set bonus), mission-board next-mission marker, fire-pit smoke.
+ * Defaults consistent with v1; nothing here merges/pushes itself.
  */
 
 export type YardAction = Resident | 'avatar' | 'board' | 'games' | 'leaderboard';
@@ -26,8 +33,77 @@ export type YardAction = Resident | 'avatar' | 'board' | 'games' | 'leaderboard'
 interface Props {
   state: OsState;
   onAction: (a: YardAction) => void;
+  /** Snoopster found hiding in the yard (awarded once/day in osState). */
+  onYardFind: () => void;
+  /** One of today's scavenger props collected (itemId, set size). */
+  onCollectScavenger: (itemId: string, total: number) => void;
   onFlat: () => void;
   onWebGLFail: () => void;
+}
+
+type Talker = Resident | 'optimizer';
+
+const TALKERS: Record<Talker, { name: string; role: string; lines: string[] }> = {
+  ambo: {
+    name: 'Ambo', role: 'Soul questions · side quest',
+    lines: [
+      'You showed up. That is the whole system. Everything after this is decoration.',
+      'One small real thing today beats a perfect plan you abandon by Thursday.',
+      'The board has your missions. I have the questions you keep dodging.',
+      'Boredom is the villain. We are not feeding it today.',
+    ],
+  },
+  snoopster: {
+    name: 'Snoopster', role: 'Greeter · nose work',
+    lines: [
+      '(tail wagging at professional speed) You came back. Best part of the day. Again.',
+      '(nose up) Something interesting happened here. Probably a snack. Investigating.',
+      '(one ear up, one flopped) I hid something. Or I am about to. Hard to say.',
+      '(spins once) That was the whole trick. Tips accepted in treats.',
+    ],
+  },
+  jb: {
+    name: 'JB', role: 'Shopkeep · ramp home',
+    lines: [
+      'Shop is open. Browsing is free, opinions are extra.',
+      'You want the thing or the version of the thing? Choose like you mean it.',
+      'I mind the shop, the jukebox minds the mood. We run a tight yard.',
+      'No rush. The good stuff is not going anywhere. Neither am I.',
+    ],
+  },
+  leia: {
+    name: 'Leia', role: 'Mystic · the deck',
+    lines: [
+      '(ears up, ancient wisdom loading) The deck already knows. Come see.',
+      '(stares at the moon like it owes her money) Your sky is doing something tonight.',
+      '(small dog, enormous authority) Pull a card. Argue with it later.',
+      '(tail thump) The stars are not instructions. They are company.',
+    ],
+  },
+  optimizer: {
+    name: 'The Optimizer', role: 'Big Plan · colour drain',
+    lines: [
+      'Have you considered doing more today? All of it? At once?',
+      'A colourless yard is an efficient yard. Grey is just focus.',
+      'Rest is unscheduled. I have filed a complaint.',
+      'Your one small thing is noted. It is not enough. It is never enough.',
+    ],
+  },
+};
+
+/** Daily scavenger set: five props, spots reshuffled by date seed. */
+const SCAVENGER = [
+  { id: 'brass-key', name: 'Brass key' },
+  { id: 'lost-ticket', name: 'Lost ticket' },
+  { id: 'yard-bolt', name: 'Yard bolt' },
+  { id: 'fallen-star', name: 'Fallen star' },
+  { id: 'tin-heart', name: 'Tin heart' },
+] as const;
+
+function dateSeed(key: string) {
+  let s = 0;
+  for (const ch of key) s = (s * 31 + ch.charCodeAt(0)) % 4294967296;
+  return () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; };
 }
 
 const GREY = new THREE.Color('#6b7280');
@@ -155,12 +231,51 @@ function dog(o: { coat: string; collar: string; scale?: number }) {
   return { group: g, tail };
 }
 
-export const OsYard3D: React.FC<Props> = ({ state, onAction, onFlat, onWebGLFail }) => {
+export const OsYard3D: React.FC<Props> = ({ state, onAction, onYardFind, onCollectScavenger, onFlat, onWebGLFail }) => {
   const mountRef = useRef<HTMLDivElement>(null);
   const actionRef = useRef(onAction);
   actionRef.current = onAction;
+  const yardFindRef = useRef(onYardFind);
+  yardFindRef.current = onYardFind;
+  const collectRef = useRef(onCollectScavenger);
+  collectRef.current = onCollectScavenger;
   const stateRef = useRef(state);
   stateRef.current = state;
+
+  // Phase 2 overlay state (dialogue / prompt / toast / hunt / scavenger).
+  const [dialogue, setDialogue] = useState<{ who: Talker; line: string } | null>(null);
+  const [prompt, setPrompt] = useState<Talker | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const [hunting, setHunting] = useState(false);
+  const [scavFound, setScavFound] = useState<string[]>(() =>
+    state.scavengerDate === localDateKey() ? state.scavengerFound : []);
+  const dialogueRef = useRef(dialogue);
+  dialogueRef.current = dialogue;
+  const promptRef = useRef<Talker | null>(null);
+  const huntingRef = useRef(false);
+  const scavFoundRef = useRef(scavFound);
+  scavFoundRef.current = scavFound;
+  const talkCountRef = useRef(0);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const huntApiRef = useRef<{ start: () => void; giveUp: () => void } | null>(null);
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), 4200);
+  }, []);
+  const openDialogue = useCallback((who: Talker) => {
+    const lines = TALKERS[who].lines;
+    const day = Math.floor(Date.now() / 86400000);
+    const line = lines[(day + talkCountRef.current++) % lines.length];
+    setPrompt(null);
+    promptRef.current = null;
+    setDialogue({ who, line });
+  }, []);
+  const openDialogueRef = useRef(openDialogue);
+  openDialogueRef.current = openDialogue;
+  const showToastRef = useRef(showToast);
+  showToastRef.current = showToast;
 
   const today = localDateKey();
   const holiday = getHolidayForDate(today);
@@ -213,13 +328,15 @@ export const OsYard3D: React.FC<Props> = ({ state, onAction, onFlat, onWebGLFail
 
     const colliders: { x: number; z: number; r: number }[] = [];
     const interactives: THREE.Object3D[] = [];
-    const markInteractive = (obj: THREE.Object3D, action: YardAction, label: string, labelY: number) => {
+    const markInteractive = (obj: THREE.Object3D, action: YardAction, label: string, labelY: number, talk?: Talker) => {
       obj.userData.action = action;
-      obj.traverse((child) => { child.userData.action = action; });
+      obj.traverse((child) => { child.userData.action = action; if (talk) child.userData.talk = talk; });
+      if (talk) obj.userData.talk = talk;
       const s = labelSprite(label);
       s.position.y = labelY;
       obj.add(s);
       interactives.push(obj);
+      return s;
     };
 
     // ---- ground, paths, fence (dressing: drains) ----
@@ -354,6 +471,18 @@ export const OsYard3D: React.FC<Props> = ({ state, onAction, onFlat, onWebGLFail
     }
     scene.add(fire);
     colliders.push({ x: 0, z: 0, r: 1.45 });
+    // Fire-pit smoke (ambient life, Phase 2): soft points drifting up.
+    const smokeN = 26, smokePos = new Float32Array(smokeN * 3);
+    for (let i = 0; i < smokeN; i++) {
+      smokePos[i * 3] = (Math.random() - 0.5) * 0.5;
+      smokePos[i * 3 + 1] = 1.4 + Math.random() * 4.2;
+      smokePos[i * 3 + 2] = (Math.random() - 0.5) * 0.5;
+    }
+    const smokeGeo = new THREE.BufferGeometry();
+    smokeGeo.setAttribute('position', new THREE.BufferAttribute(smokePos, 3));
+    const smoke = new THREE.Points(smokeGeo,
+      new THREE.PointsMaterial({ color: 0xcbd5e1, size: 0.42, transparent: true, opacity: 0.32, depthWrite: false }));
+    scene.add(smoke);
 
     // ---- four shaped homes (NEVER fade) ----
     const homeDefs: { id: Resident; name: string; color: string; roof: string; x: number; z: number }[] = [
@@ -413,7 +542,7 @@ export const OsYard3D: React.FC<Props> = ({ state, onAction, onFlat, onWebGLFail
       home.add(sign);
       scene.add(home);
       colliders.push({ x: h.x, z: h.z, r: 2.45 });
-      markInteractive(home, h.id, h.name, 6.1);
+      markInteractive(home, h.id, h.name, 6.1, h.id);
     }
 
     // ---- mission board by the fire pit ----
@@ -423,11 +552,32 @@ export const OsYard3D: React.FC<Props> = ({ state, onAction, onFlat, onWebGLFail
     const woodM = mat('#7c4a21');
     board.add(box(0.16, 2.0, 0.16, woodM, -0.85, 1.0, 0), box(0.16, 2.0, 0.16, woodM, 0.85, 1.0, 0));
     board.add(box(2.15, 1.45, 0.12, mat('#92400e'), 0, 1.75, 0));
+    // Papers mirror today's slots: done = greyed, next = glowing.
+    const boardHoliday = getHolidayForDate(localDateKey());
+    const boardSlots = [
+      { id: 'A1', text: boardHoliday.adventures[0] },
+      { id: 'A2', text: boardHoliday.adventures[1] },
+      { id: 'Q1', text: boardHoliday.whoIsThisSoul[0] },
+      { id: 'Q2', text: boardHoliday.whoIsThisSoul[1] },
+    ].filter((s) => s.text);
+    const boardDone = stateRef.current.missions[localDateKey()] ?? [];
+    const nextSlot = boardSlots.find((s) => !boardDone.includes(s.id));
     const paperCols = ['#ffffff', '#fbcfe8', '#99f6e4', '#fde68a'];
-    paperCols.forEach((col, i) => {
-      board.add(box(0.42, 0.55, 0.04, mat(col), -0.72 + i * 0.48, 1.8, 0.09));
+    boardSlots.forEach((slot, i) => {
+      const isDone = boardDone.includes(slot.id);
+      const isNext = nextSlot?.id === slot.id;
+      const paperM = isDone ? mat('#9ca3af') : isNext ? glow(paperCols[i % 4], 0.9) : mat(paperCols[i % 4]);
+      board.add(box(0.42, 0.55, 0.04, paperM, -0.72 + i * 0.48, 1.8, 0.09));
     });
     board.add(box(2.3, 0.14, 0.3, mat('#5b3a1a'), 0, 2.55, 0));
+    // Bouncing marker over the board while missions remain today.
+    let boardMarker: THREE.Sprite | null = null;
+    if (nextSlot) {
+      boardMarker = labelSprite('!', 'rgba(240,20,87,0.92)');
+      boardMarker.position.set(0, 3.15, 0);
+      boardMarker.scale.multiplyScalar(0.62);
+      board.add(boardMarker);
+    }
     scene.add(board);
     colliders.push({ x: 3.1, z: 3.1, r: 0.9 });
     markInteractive(board, 'board', 'Mission board', 3.3);
@@ -472,23 +622,105 @@ export const OsYard3D: React.FC<Props> = ({ state, onAction, onFlat, onWebGLFail
     colliders.push({ x: -3.2, z: 6.2, r: 0.8 });
     markInteractive(mirror, 'avatar', 'Changing station', 2.9);
 
+    // ---- daily scavenger props (Phase 2) ----
+    // Five glowing props; which spot each takes reshuffles by date.
+    const scavSpots: [number, number][] = [
+      [-4.6, 3.4], [4.8, 2.6], [-2.8, -6.8], [7.2, -3.4],
+      [-7.4, -3.2], [2.6, 7.6], [-10.6, 4.6], [10.8, 4.2],
+    ];
+    const rnd = dateSeed(localDateKey());
+    const shuffledSpots = [...scavSpots];
+    for (let i = shuffledSpots.length - 1; i > 0; i--) {
+      const j = Math.floor(rnd() * (i + 1));
+      [shuffledSpots[i], shuffledSpots[j]] = [shuffledSpots[j], shuffledSpots[i]];
+    }
+    const scavPropFor = (id: string): THREE.Group => {
+      const g = new THREE.Group();
+      if (id === 'brass-key') {
+        const m = glow('#fbbf24', 1.1);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.055, 7, 14), m);
+        ring.position.y = 0.22;
+        g.add(ring, box(0.09, 0.5, 0.09, m, 0, -0.16, 0), box(0.2, 0.09, 0.09, m, 0.1, -0.34, 0));
+      } else if (id === 'lost-ticket') {
+        const t = box(0.62, 0.36, 0.05, glow('#f01457', 0.9));
+        t.rotation.z = -0.35;
+        g.add(t, box(0.62, 0.09, 0.06, glow('#ffffff', 0.7), 0, 0.02, 0));
+      } else if (id === 'yard-bolt') {
+        const m = mat('#d1d5db', { metalness: 0.65, roughness: 0.3 });
+        g.add(cyl(0.2, 0.2, 0.18, m, 0, 0.16, 0, 6), cyl(0.09, 0.09, 0.42, m, 0, -0.14, 0, 8));
+      } else if (id === 'fallen-star') {
+        const shape = new THREE.Shape();
+        for (let i = 0; i < 10; i++) {
+          const r = i % 2 === 0 ? 0.38 : 0.17;
+          const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
+          const px = Math.cos(a) * r, py = Math.sin(a) * r;
+          if (i === 0) shape.moveTo(px, py); else shape.lineTo(px, py);
+        }
+        shape.closePath();
+        const star = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.12, bevelEnabled: false }), glow('#fde68a', 1.4));
+        star.position.z = -0.06;
+        g.add(star);
+      } else {
+        const m = glow('#ec4899', 1.0);
+        const point = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.55, 10), m);
+        point.rotation.x = Math.PI;
+        point.position.y = -0.12;
+        g.add(ball(0.19, m, -0.16, 0.14, 0), ball(0.19, m, 0.16, 0.14, 0), point);
+      }
+      const halo = labelSprite('?', 'rgba(2,20,46,0.75)', '#fde68a');
+      halo.scale.multiplyScalar(0.42);
+      halo.position.y = 0.72;
+      g.add(halo);
+      return g;
+    };
+    type ScavProp = { id: string; name: string; group: THREE.Group; baseY: number; phase: number; taken: boolean };
+    const scavProps: ScavProp[] = SCAVENGER.map((item, i) => {
+      const [x, z] = shuffledSpots[i];
+      const group = scavPropFor(item.id);
+      group.position.set(x, 0.75, z);
+      const taken = scavFoundRef.current.includes(item.id);
+      group.visible = !taken;
+      group.traverse((child) => { child.userData.collect = item.id; });
+      group.userData.collect = item.id;
+      scene.add(group);
+      interactives.push(group);
+      return { id: item.id, name: item.name, group, baseY: 0.75, phase: i * 1.37, taken };
+    });
+    const collectProp = (id: string) => {
+      const prop = scavProps.find((p) => p.id === id);
+      if (!prop || prop.taken) return;
+      prop.taken = true;
+      prop.group.visible = false;
+      const next = [...scavFoundRef.current, id];
+      scavFoundRef.current = next;
+      setScavFound(next);
+      collectRef.current(id, SCAVENGER.length);
+      showToastRef.current(next.length >= SCAVENGER.length
+        ? `${prop.name} — set complete! +5 XP · +1 ticket · +10 bolts 🎉`
+        : `${prop.name} collected · +5 XP · ${next.length}/${SCAVENGER.length} today`);
+    };
+
     // ---- residents (dressed, never fade) ----
     const idles: { obj: THREE.Object3D; baseY: number; phase: number; tail?: THREE.Object3D }[] = [];
     const placeResident = (
       built: { group: THREE.Group; tail?: THREE.Group },
-      x: number, z: number, action: YardAction, label: string, labelY: number,
+      x: number, z: number, action: Resident, label: string, labelY: number,
     ) => {
       built.group.position.set(x, 0, z);
       built.group.lookAt(0, 0, 0);
       scene.add(built.group);
-      colliders.push({ x, z, r: 0.55 });
-      markInteractive(built.group, action, label, labelY);
+      const collider = { x, z, r: 0.55 };
+      colliders.push(collider);
+      const labelSpriteObj = markInteractive(built.group, action, label, labelY, action);
       idles.push({ obj: built.group, baseY: 0, phase: Math.random() * 6, tail: built.tail });
-      return built.group;
+      return { group: built.group, collider, label: labelSpriteObj };
     };
     placeResident(human({ skin: '#f1c27d', hair: '#f01457', streak: '#007d7a', top: '#15803d', bottom: '#1e3a8a', bun: true }),
       -5.9, -5.9, 'ambo', 'Ambo', 2.75);
-    placeResident(dog({ coat: '#ffffff', collar: '#007d7a' }), 5.9, -5.9, 'snoopster', 'Snoopster', 1.55);
+    const snoopsterHome = { x: 5.9, z: -5.9 };
+    const snoopster = placeResident(dog({ coat: '#ffffff', collar: '#007d7a' }),
+      snoopsterHome.x, snoopsterHome.z, 'snoopster', 'Snoopster', 1.55);
+    snoopster.group.traverse((child) => { child.userData.isSnoopsterBody = true; });
     placeResident(dog({ coat: '#d9a05b', collar: '#f01457', scale: 1.12 }), -5.9, 5.9, 'leia', 'Leia', 1.65);
     // JB in his wheelchair, red cap + shirt, gold chain
     const jb = human({ skin: '#e8b88a', hair: '#9ca3af', beard: '#9ca3af', top: '#dc2626', bottom: '#374151', cap: '#dc2626' });
@@ -514,12 +746,59 @@ export const OsYard3D: React.FC<Props> = ({ state, onAction, onFlat, onWebGLFail
     optimizer.group.position.set(0, 0, -12.6);
     optimizer.group.lookAt(0, 0, 0);
     optimizer.group.scale.setScalar(1.18);
-    const optLabel = labelSprite('The Optimizer', 'rgba(17,24,39,0.85)', '#cbd5e1');
-    optLabel.position.y = 2.9;
-    optimizer.group.add(optLabel);
     scene.add(optimizer.group);
+    // Talkable (dialogue only, no door): action value unused for him.
+    markInteractive(optimizer.group, 'leaderboard', 'The Optimizer', 2.9, 'optimizer');
     colliders.push({ x: 0, z: -12.6, r: 0.7 });
     idles.push({ obj: optimizer.group, baseY: 0, phase: 2 });
+
+    // ---- Find Snoopster in the yard (Phase 2) ----
+    // Hiding spots: behind homes, pines, fence corners, board, table,
+    // benches. Label hidden while hiding (it would give him away).
+    const hideSpots: [number, number][] = [
+      [-10.9, -10.9], [10.9, -10.9], [10.9, 10.9], [-10.9, 10.9],
+      [-12.4, -4.6], [12.4, -5.6], [1.8, -12.9], [-6.2, -11.6],
+      [4.4, 4.6], [-7.9, 1.6], [7.9, 1.4], [-1.9, 12.6],
+    ];
+    let lastHide = -1;
+    const returnSnoopsterHome = () => {
+      snoopster.group.position.set(snoopsterHome.x, 0, snoopsterHome.z);
+      snoopster.group.lookAt(0, 0, 0);
+      snoopster.collider.x = snoopsterHome.x;
+      snoopster.collider.z = snoopsterHome.z;
+      snoopster.label.visible = true;
+    };
+    const startHunt = () => {
+      if (huntingRef.current) return;
+      let idx = Math.floor(Math.random() * hideSpots.length);
+      if (idx === lastHide) idx = (idx + 1) % hideSpots.length;
+      lastHide = idx;
+      const [x, z] = hideSpots[idx];
+      snoopster.group.position.set(x, 0, z);
+      snoopster.group.rotation.y = Math.random() * Math.PI * 2;
+      snoopster.collider.x = x;
+      snoopster.collider.z = z;
+      snoopster.label.visible = false;
+      huntingRef.current = true;
+      setHunting(true);
+      showToastRef.current('Snoopster is hiding in the yard. No timer — he loves this.');
+    };
+    const finishHunt = (found: boolean) => {
+      if (!huntingRef.current) return;
+      huntingRef.current = false;
+      setHunting(false);
+      returnSnoopsterHome();
+      if (!found) {
+        showToastRef.current('He wins this round. He is very pleased with himself.');
+        return;
+      }
+      const eligible = stateRef.current.yardFindDate !== localDateKey();
+      if (eligible) yardFindRef.current();
+      showToastRef.current(eligible
+        ? 'Found him! +1 ticket · +20 XP · +10 bolts 🎉'
+        : 'Found him! Today\'s yard find is already claimed — this one was for bragging rights.');
+    };
+    huntApiRef.current = { start: startHunt, giveUp: () => finishHunt(false) };
 
     // ---- player avatar (third-person, wears saved look colours) ----
     const look = stateRef.current.avatar;
@@ -536,7 +815,18 @@ export const OsYard3D: React.FC<Props> = ({ state, onAction, onFlat, onWebGLFail
 
     // ---- movement: tap-to-walk + drag camera + WASD ----
     let target: THREE.Vector3 | null = null;
-    let pending: YardAction | null = null;
+    type Pending =
+      | { kind: 'action'; action: YardAction }
+      | { kind: 'talk'; who: Talker }
+      | { kind: 'found' }
+      | { kind: 'collect'; id: string };
+    let pending: Pending | null = null;
+    const runPending = (p: Pending) => {
+      if (p.kind === 'action') actionRef.current(p.action);
+      else if (p.kind === 'talk') openDialogueRef.current(p.who);
+      else if (p.kind === 'found') finishHunt(true);
+      else collectProp(p.id);
+    };
     let yaw = 0; // camera behind player, looking north at spawn
     const keys = new Set<string>();
     const raycaster = new THREE.Raycaster();
@@ -572,22 +862,35 @@ export const OsYard3D: React.FC<Props> = ({ state, onAction, onFlat, onWebGLFail
       if (!hits.length) return;
       const hit = hits[0];
       const action = hit.object.userData.action as YardAction | undefined;
-      if (action) {
-        // walk to a spot in front of the thing, then open it
+      const talk = hit.object.userData.talk as Talker | undefined;
+      const collect = hit.object.userData.collect as string | undefined;
+      if (action || collect) {
+        // Walk to a spot in front of the thing, then talk/open/collect.
         const objPos = new THREE.Vector3();
         let root: THREE.Object3D = hit.object;
         while (root.parent && root.parent !== scene) root = root.parent;
         root.getWorldPosition(objPos);
         const toPlayer = player.group.position.clone().sub(objPos).setY(0);
         const dist = Math.max(toPlayer.length(), 0.001);
-        const stop = action === 'snoopster' || action === 'leia' || action === 'ambo' || action === 'jb' ? 1.5 : 2.3;
+        const isResident = talk !== undefined && talk !== 'optimizer';
+        const stop = collect ? 1.1 : isResident || talk === 'optimizer' ? 1.6 : 2.3;
+        let next: Pending;
+        if (collect) next = { kind: 'collect', id: collect };
+        else if (huntingRef.current && talk === 'snoopster') {
+          if (!hit.object.userData.isSnoopsterBody) {
+            showToastRef.current('He is not home. He is hiding somewhere in the yard.');
+            return;
+          }
+          next = { kind: 'found' };
+        } else if (talk) next = { kind: 'talk', who: talk };
+        else next = { kind: 'action', action: action! };
         target = objPos.clone().add(toPlayer.normalize().multiplyScalar(Math.min(stop, dist)));
         target.y = 0;
-        pending = action;
+        pending = next;
         if (dist <= stop + 0.4) {
           pending = null;
           target = null;
-          actionRef.current(action);
+          runPending(next);
         }
       } else {
         target = hit.point.clone();
@@ -620,6 +923,7 @@ export const OsYard3D: React.FC<Props> = ({ state, onAction, onFlat, onWebGLFail
     io.observe(mount);
     const clock = new THREE.Clock();
     let walkPhase = 0;
+    let frameCount = 0;
 
     const tick = () => {
       raf = requestAnimationFrame(tick);
@@ -645,7 +949,7 @@ export const OsYard3D: React.FC<Props> = ({ state, onAction, onFlat, onWebGLFail
         const dist = to.length();
         if (dist < 0.18) {
           target = null;
-          if (pending) { const a = pending; pending = null; actionRef.current(a); }
+          if (pending) { const p = pending; pending = null; runPending(p); }
         } else {
           to.normalize();
           player.group.position.addScaledVector(to, Math.min(dt * 4.2, dist));
@@ -703,6 +1007,56 @@ export const OsYard3D: React.FC<Props> = ({ state, onAction, onFlat, onWebGLFail
         }
         pos.needsUpdate = true;
       }
+      // smoke drift, board marker bounce, scavenger bob/spin
+      {
+        const pos = smoke.geometry.getAttribute('position') as THREE.BufferAttribute;
+        for (let i = 0; i < pos.count; i++) {
+          let y = pos.getY(i) + dt * 0.55;
+          if (y > 5.8) y = 1.4;
+          pos.setY(i, y);
+          pos.setX(i, pos.getX(i) + Math.sin(t * 0.9 + i) * dt * 0.12);
+        }
+        pos.needsUpdate = true;
+      }
+      if (boardMarker) boardMarker.position.y = 3.15 + Math.abs(Math.sin(t * 3.2)) * 0.28;
+      for (const prop of scavProps) {
+        if (prop.taken) continue;
+        prop.group.position.y = prop.baseY + Math.sin(t * 2.2 + prop.phase) * 0.13;
+        prop.group.rotation.y = t * 1.1 + prop.phase;
+      }
+
+      // Proximity (throttled): walk-up talk prompt, scavenger pickup,
+      // and finding Snoopster by walking up to his hiding spot.
+      frameCount++;
+      if (frameCount % 10 === 0) {
+        const spots: { who: Talker; x: number; z: number }[] = [
+          { who: 'ambo', x: -5.9, z: -5.9 },
+          { who: 'leia', x: -5.9, z: 5.9 },
+          { who: 'jb', x: 5.9, z: 5.9 },
+          { who: 'optimizer', x: 0, z: -12.6 },
+        ];
+        if (!huntingRef.current) spots.push({ who: 'snoopster', x: snoopsterHome.x, z: snoopsterHome.z });
+        let nearest: Talker | null = null;
+        let nearestD = 2.7;
+        for (const s of spots) {
+          const d = Math.hypot(p.x - s.x, p.z - s.z);
+          if (d < nearestD) { nearestD = d; nearest = s.who; }
+        }
+        const wantPrompt = dialogueRef.current ? null : nearest;
+        if (wantPrompt !== promptRef.current) {
+          promptRef.current = wantPrompt;
+          setPrompt(wantPrompt);
+        }
+        for (const prop of scavProps) {
+          if (!prop.taken && Math.hypot(p.x - prop.group.position.x, p.z - prop.group.position.z) < 1.25) {
+            collectProp(prop.id);
+          }
+        }
+        if (huntingRef.current &&
+            Math.hypot(p.x - snoopster.group.position.x, p.z - snoopster.group.position.z) < 1.8) {
+          finishHunt(true);
+        }
+      }
 
       // third-person follow camera. Phone-width canvas: pull back and
       // up, and look past the avatar so the yard (not her back) fills
@@ -722,6 +1076,8 @@ export const OsYard3D: React.FC<Props> = ({ state, onAction, onFlat, onWebGLFail
     tick();
 
     return () => {
+      huntApiRef.current = null;
+      huntingRef.current = false;
       cancelAnimationFrame(raf);
       ro.disconnect();
       io.disconnect();
@@ -771,16 +1127,65 @@ export const OsYard3D: React.FC<Props> = ({ state, onAction, onFlat, onWebGLFail
               Flat mode
             </button>
           </div>
-          <div className="flex flex-wrap gap-1.5 text-[11px] font-mono-code font-bold text-white">
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono-code font-bold text-white">
             <span className="rounded-full bg-black/55 px-2.5 py-1">🎟 {state.tickets}</span>
             <span className="rounded-full bg-black/55 px-2.5 py-1">XP {state.xp}</span>
             <span className="rounded-full bg-black/55 px-2.5 py-1">🔩 {state.bolts}</span>
+            <span className="rounded-full bg-black/55 px-2.5 py-1">🧺 scavenger {scavFound.length}/{SCAVENGER.length}</span>
+            {hunting ? (
+              <button onClick={() => huntApiRef.current?.giveUp()}
+                className="pointer-events-auto rounded-full bg-[#f01457] px-2.5 py-1 text-white">
+                🔎 He's hiding… give up
+              </button>
+            ) : (
+              <button onClick={() => huntApiRef.current?.start()}
+                className="pointer-events-auto rounded-full bg-[#007d7a] px-2.5 py-1 text-white">
+                🔎 Find Snoopster
+              </button>
+            )}
             <span className="rounded-full bg-black/55 px-2.5 py-1">device-local tallies</span>
           </div>
         </div>
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 p-3">
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 p-3 flex flex-col items-center gap-2">
+          {toast && (
+            <p role="status" className="rounded-2xl bg-[#007d7a] text-white text-[12px] font-bold px-3.5 py-2 text-center shadow-lg max-w-[92%]">
+              {toast}
+            </p>
+          )}
+          {prompt && !dialogue && (
+            <button onClick={() => openDialogue(prompt)}
+              className="pointer-events-auto rounded-full bg-white text-stone-900 text-[12px] font-black px-4 py-2 shadow-lg">
+              💬 Talk to {TALKERS[prompt].name}
+            </button>
+          )}
+          {dialogue && (
+            <div className="pointer-events-auto w-full max-w-md rounded-3xl bg-[#02142e]/95 border-2 border-teal-300/50 text-white p-4 shadow-xl">
+              <div className="text-[10px] font-mono-code font-bold uppercase tracking-widest text-teal-300">
+                {TALKERS[dialogue.who].name} · {TALKERS[dialogue.who].role}
+              </div>
+              <p className="text-[15px] font-semibold leading-snug mt-1">{dialogue.line}</p>
+              <div className="flex flex-wrap gap-2 mt-3">
+                {dialogue.who !== 'optimizer' && (
+                  <button onClick={() => { const who = dialogue.who as Resident; setDialogue(null); onAction(who); }}
+                    className="rounded-xl bg-[#f01457] text-white text-[12px] font-black uppercase tracking-wide px-3.5 py-2">
+                    Visit {TALKERS[dialogue.who].name} →
+                  </button>
+                )}
+                {dialogue.who === 'snoopster' && !hunting && (
+                  <button onClick={() => { setDialogue(null); huntApiRef.current?.start(); }}
+                    className="rounded-xl bg-[#007d7a] text-white text-[12px] font-black uppercase tracking-wide px-3.5 py-2">
+                    🔎 Hide &amp; seek
+                  </button>
+                )}
+                <button onClick={() => setDialogue(null)}
+                  className="rounded-xl bg-white/15 text-white text-[12px] font-black uppercase tracking-wide px-3.5 py-2">
+                  Later
+                </button>
+              </div>
+            </div>
+          )}
           <p className="mx-auto w-fit rounded-full bg-black/55 text-white text-[11px] font-semibold px-3 py-1.5 text-center">
-            Tap a spot to walk · tap a resident, home, board or table to visit · drag to look around
+            Tap a spot to walk · tap a resident to talk · glowing ? props are today's scavenger set · drag to look around
           </p>
         </div>
       </div>

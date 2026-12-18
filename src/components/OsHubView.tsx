@@ -41,7 +41,7 @@ type Spot = 'hub' | 'avatar' | Resident;
  */
 export const OsHubView: React.FC<OsHubViewProps> = ({ user, onNavigate, onSaveProfile }) => {
   const [spot, setSpot] = useState<Spot>('hub');
-  const { state, markMission, recordFind, recordScore, setAvatar, equipItem } = useOsState();
+  const { state, markMission, recordFind, recordYardFind, collectScavenger, recordScore, setAvatar, equipItem } = useOsState();
   // 3D yard is the front door (Dec 18 2026); flat yard stays as a
   // permanent fallback toggle + automatic WebGL-fail fallback.
   const [yardMode, setYardMode] = useState<'3d' | 'flat'>(() => {
@@ -92,6 +92,7 @@ export const OsHubView: React.FC<OsHubViewProps> = ({ user, onNavigate, onSavePr
               </div>
             }>
               <OsYard3D state={state} onAction={onYardAction}
+                onYardFind={recordYardFind} onCollectScavenger={collectScavenger}
                 onFlat={() => setMode('flat')} onWebGLFail={() => setMode('flat')} />
             </Suspense>
           ) : (
