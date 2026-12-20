@@ -24,6 +24,13 @@ export interface OsState {
   bolts: number;
   /** Find Snoopster rounds found, by level. */
   snoopsterFound: number[];
+  /** Last date Snoopster was found hiding in the 3D yard (Phase 2).
+   *  One awarded yard find per day; extra finds are just for fun. */
+  yardFindDate: string | null;
+  /** Daily scavenger props in the 3D yard (Phase 2): date + item ids
+   *  collected that date. A new date resets the set. */
+  scavengerDate: string | null;
+  scavengerFound: string[];
   /** Brain Games best scores by game id. */
   gameBest: Record<string, number>;
   /** Player avatar look from the changing station (2026-12-14). */
@@ -49,6 +56,9 @@ const fresh = (): OsState => ({
   xp: 0,
   bolts: 0,
   snoopsterFound: [],
+  yardFindDate: null,
+  scavengerDate: null,
+  scavengerFound: [],
   gameBest: {},
   avatar: DEFAULT_LOOK,
   earnedItems: [],
@@ -137,6 +147,37 @@ export function useOsState() {
       tickets: s.tickets + 1, xp: s.xp + 20, bolts: s.bolts + 10,
     });
 
+  /** Found Snoopster hiding in the 3D yard. Same award as a courtyard
+   *  find, once per day so it can't be farmed by re-hiding him. */
+  const recordYardFind = () => {
+    const today = localDateKey();
+    setState((s) => s.yardFindDate === today ? s : {
+      ...s,
+      yardFindDate: today,
+      tickets: s.tickets + 1, xp: s.xp + 20, bolts: s.bolts + 10,
+    });
+  };
+
+  /** Collect one of today's scavenger props in the 3D yard: +5 XP each,
+   *  completing the day's set pays +1 ticket and +10 bolts. */
+  const collectScavenger = (itemId: string, total: number) => {
+    const today = localDateKey();
+    setState((s) => {
+      const found = s.scavengerDate === today ? s.scavengerFound : [];
+      if (found.includes(itemId)) return s;
+      const next = [...found, itemId];
+      const complete = next.length >= total;
+      return {
+        ...s,
+        scavengerDate: today,
+        scavengerFound: next,
+        xp: s.xp + 5,
+        tickets: s.tickets + (complete ? 1 : 0),
+        bolts: s.bolts + (complete ? 10 : 0),
+      };
+    });
+  };
+
   const recordScore = (game: string, score: number) =>
     setState((s) => ({
       ...s,
@@ -167,5 +208,5 @@ export function useOsState() {
   const equipItem = (itemId: string | null) =>
     setState((s) => (itemId === null || s.earnedItems.includes(itemId) ? { ...s, equippedItem: itemId } : s));
 
-  return { state, markMission, award, recordFind, recordScore, setAvatar, receiveItem, equipItem };
+  return { state, markMission, award, recordFind, recordYardFind, collectScavenger, recordScore, setAvatar, receiveItem, equipItem };
 }
