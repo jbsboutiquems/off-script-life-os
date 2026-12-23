@@ -252,6 +252,28 @@ export const CLOSET_PIECES: ClosetPiece[] = [
   { id: 'pink-button-shirt-men', name: 'Pink button shirt (men)', slot: 'top', shape: 'longsleeve', color: '#f9a8d4', gender: 'male' },
   { id: 'black-tuxedo-men', name: 'Black tuxedo (men)', slot: 'top', shape: 'longsleeve', color: '#111827', gender: 'male' },
   { id: 'black-track-jacket-men', name: 'Black track jacket (men)', slot: 'top', shape: 'longsleeve', color: '#1c1917', pattern: 'stripes', gender: 'male' },
+  // Dec 22 2026 round 3: jbsboutiquems 'isolate clothing' mining
+  // (30 results) + 'clothing' search standouts — new distinct
+  // garments only; BAD HABITS / REBEL STATE / pink tank already
+  // stocked, screenshots/illustrations/graphics skipped.
+  { id: 'mustard-corduroy-jacket', name: 'Mustard corduroy hooded jacket', slot: 'top', shape: 'hoodie', color: '#b45309', gender: 'female' },
+  { id: 'black-scarf', name: 'Black scarf', slot: 'accessory', color: '#1c1917', gender: 'female' },
+  { id: 'grey-knit-beanie', name: 'Grey knit beanie', slot: 'accessory', color: '#9ca3af', gender: 'female' },
+  { id: 'beige-checker-top', name: 'Beige checkerboard top', slot: 'top', shape: 'tee', color: '#d6c48f', pattern: 'checker', gender: 'female' },
+  { id: 'beige-checker-shorts', name: 'Beige checkerboard shorts', slot: 'bottom', color: '#d6c48f', pattern: 'checker', bottomStyle: 'shorts', gender: 'female' },
+  { id: 'ambers-closet-longsleeve', name: "AMBER'S CLOSET long-sleeve", slot: 'top', shape: 'longsleeve', color: '#292524', gender: 'female' },
+  { id: 'black-spaghetti-jumpsuit', name: 'Black spaghetti-strap jumpsuit', slot: 'top', shape: 'dress', color: '#1c1917', gender: 'female' },
+  { id: 'white-chunky-sweater', name: 'White chunky-knit sweater', slot: 'top', shape: 'sweater', color: '#f5f5f4', gender: 'female' },
+  { id: 'grey-white-colorblock-top', name: 'Grey/white color-block top', slot: 'top', shape: 'tee', color: '#9ca3af', pattern: 'stripes', gender: 'female' },
+  { id: 'black-pants-women', name: 'Black pants (women)', slot: 'bottom', color: '#1c1917', bottomStyle: 'pants', gender: 'female' },
+  { id: 'plaid-fringed-shawl', name: 'White/black plaid fringed shawl', slot: 'accessory', color: '#f5f5f4', pattern: 'plaid', gender: 'female' },
+  { id: 'still-hood-tank', name: 'Rust "Still Hood" tank', slot: 'top', shape: 'tank', color: '#c2410c', label: 'Still Hood', gender: 'female' },
+  { id: 'love-waistband-shorts', name: 'Black teddy/star "LOVE" shorts', slot: 'bottom', color: '#1c1917', pattern: 'galaxy', bottomStyle: 'shorts', gender: 'female' },
+  { id: 'rebel-stage-hoodie', name: 'REBEL STAGE hoodie', slot: 'top', shape: 'hoodie', color: '#16a34a', label: 'REBEL STAGE', gender: 'female' },
+  { id: 'white-eyelet-top', name: 'White eyelet/lace top', slot: 'top', shape: 'tee', color: '#ffffff', pattern: 'lace', gender: 'female' },
+  { id: 'royal-blue-tee', name: 'Royal-blue tee', slot: 'top', shape: 'tee', color: '#1d4ed8', gender: 'female' },
+  { id: 'blue-tank', name: 'Blue tank top', slot: 'top', shape: 'tank', color: '#2563eb', gender: 'female' },
+  { id: 'grey-graphic-tee', name: 'Grey graphic tee', slot: 'top', shape: 'tee', color: '#78716c', gender: 'female' },
 ];
 export const closetPiece = (id: string | null | undefined): ClosetPiece | undefined =>
   CLOSET_PIECES.find((p) => p.id === id);
@@ -587,6 +609,15 @@ export const AvatarFigure: React.FC<{ look: AvatarLook; equipped?: string | null
             transform={`rotate(84 ${cx + torsoW + fit.sleeveW / 2 + 4} 112)`}>CLOSET</text>
         </>
       )}
+      {/* AMBER'S CLOSET sleeve lettering, neon pink / teal (round 3) */}
+      {closetTop?.id === 'ambers-closet-longsleeve' && (
+        <>
+          <text x={cx - torsoW - fit.sleeveW / 2 - 4} y={112} fontSize={6.5} fontWeight="900" fill="#ff2e88"
+            transform={`rotate(-84 ${cx - torsoW - fit.sleeveW / 2 - 4} 112)`}>AMBER'S</text>
+          <text x={cx + torsoW + fit.sleeveW / 2 + 4} y={112} fontSize={6.5} fontWeight="900" fill="#2dd4bf"
+            transform={`rotate(84 ${cx + torsoW + fit.sleeveW / 2 + 4} 112)`}>CLOSET</text>
+        </>
+      )}
       {/* torso — earned tops follow this same design silhouette */}
       <path d={`M${cx - shoulderW} 56 L${cx + shoulderW} 56 L${cx + waistW} 108 L${cx - waistW} 108 Z`} fill={topColor} />
       {/* Jason's shirt neckline per design: scoop / crew / V */}
@@ -801,6 +832,16 @@ export const AvatarFigure: React.FC<{ look: AvatarLook; equipped?: string | null
       )}
       {closetAccessory?.id.includes('belt') && (
         <g><rect x={cx - waistW} y={102} width={waistW * 2} height={6} fill={closetAccessory.color} /><rect x={cx - 4} y={102} width={8} height={6} fill="none" stroke="#d4d4d8" strokeWidth={1.6} /></g>
+      )}
+      {closetAccessory?.id === 'grey-knit-beanie' && (
+        <g><path d={`M${cx - 17} 26 A17 15 0 0 1 ${cx + 17} 26 Z`} fill="#9ca3af" /><rect x={cx - 18} y={24} width={36} height={6} rx={3} fill="#6b7280" /></g>
+      )}
+      {(closetAccessory?.id === 'black-scarf' || closetAccessory?.id === 'plaid-fringed-shawl') && (
+        <g>
+          <path d={`M${cx - 14} 50 Q${cx} 62 ${cx + 14} 50 L${cx + 12} 60 Q${cx} 70 ${cx - 12} 60 Z`} fill={closetAccessory.color} stroke="#a8a29e" strokeWidth={1} />
+          {closetAccessory.id === 'plaid-fringed-shawl' && [-8, 0, 8].map((dx) => <line key={dx} x1={cx + dx} y1={52} x2={cx + dx} y2={64} stroke="#1c1917" strokeWidth={1.6} />)}
+          <rect x={cx + 4} y={60} width={9} height={22} rx={2} fill={closetAccessory.color} stroke="#a8a29e" strokeWidth={1} />
+        </g>
       )}
     </svg>
   );
