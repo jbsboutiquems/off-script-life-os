@@ -20,7 +20,7 @@ export type BodyShape = 'slim' | 'regular' | 'broad';
 export type AvatarDesign = 'female' | 'male' | 'neutral';
 export type FacialHair = 'none' | 'beard' | 'mustache' | 'goatee';
 /** Lanyards from Amber's real closet (Dec 14 2026 photo scan). */
-export type Lanyard = 'none' | 'black' | 'yellow';
+export type Lanyard = 'none' | 'black' | 'yellow' | 'orange';
 /** "Behind back" background scenes (Amber, Dec 14 2026). */
 export type AvatarBackground =
   | 'gradient' | 'wood-couch' | 'closet-room' | 'wood-kitchen' | 'workshop'
@@ -43,6 +43,8 @@ export interface AvatarLook {
    *  Google Photos scan). Null = generic stock. Fitted per design. */
   closetTop: string | null;
   closetBottom: string | null;
+  closetAccessory?: string | null;
+  closetShoes?: string | null;
   lanyard: Lanyard;
   /** Background scene behind the avatar (creator + yard portrait). */
   background: AvatarBackground;
@@ -64,6 +66,8 @@ export const DEFAULT_LOOK: AvatarLook = {
   body: 'regular',
   closetTop: null,
   closetBottom: null,
+  closetAccessory: null,
+  closetShoes: null,
   lanyard: 'none',
   background: 'gradient',
 };
@@ -79,10 +83,13 @@ export const DEFAULT_LOOK: AvatarLook = {
 export interface ClosetPiece {
   id: string;
   name: string;
-  slot: 'top' | 'bottom' | 'lanyard';
+  slot: 'top' | 'bottom' | 'lanyard' | 'accessory' | 'shoes';
   /** Base garment shape for tops. */
-  shape?: 'hoodie' | 'tank' | 'tee' | 'sweater' | 'cowl' | 'cardigan' | 'longsleeve';
+  shape?: 'hoodie' | 'tank' | 'tee' | 'sweater' | 'cowl' | 'cardigan' | 'longsleeve' | 'dress';
   color: string;
+  pattern?: 'floral' | 'plaid' | 'checker' | 'stripes' | 'leopard' | 'camo' | 'galaxy' | 'lace';
+  label?: string;
+  bottomStyle?: BottomStyle;
 }
 export const CLOSET_PIECES: ClosetPiece[] = [
   { id: 'rebel-hoodie', name: 'REBEL STATE hoodie', slot: 'top', shape: 'hoodie', color: '#0f766e' },
@@ -100,6 +107,90 @@ export const CLOSET_PIECES: ClosetPiece[] = [
   { id: 'geometric-leggings', name: 'Geometric leggings', slot: 'bottom', color: '#1c1917' },
   { id: 'black-lanyard', name: 'Black lanyard', slot: 'lanyard', color: '#1c1917' },
   { id: 'yellow-lanyard', name: 'Yellow lanyard', slot: 'lanyard', color: '#facc15' },
+  // Dec 22 2026: Amber's finished Google Photos Wardrobe grid
+  // (7 screenshots, ~/workspace/wardrobe-2026-12-22). REBEL STATE
+  // hoodie, pink tank and the black graphic/band tee were already
+  // stocked Dec 14, so they are not duplicated here.
+  { id: 'olive-tee', name: 'Olive tee', slot: 'top', shape: 'tee', color: '#6b7c3f' },
+  { id: 'hoop-earrings', name: 'Silver hoop earrings', slot: 'accessory', color: '#c0c0c0' },
+  { id: 'silver-chain-necklace', name: 'Silver chain necklace', slot: 'accessory', color: '#c0c0c0' },
+  { id: 'white-cami', name: 'White cami', slot: 'top', shape: 'tank', color: '#f5f5f4' },
+  { id: 'black-cap', name: 'Black cap', slot: 'accessory', color: '#1c1917' },
+  { id: 'aviator-sunglasses', name: 'Aviator sunglasses', slot: 'accessory', color: '#334155' },
+  { id: 'black-tee', name: 'Black tee', slot: 'top', shape: 'tee', color: '#27272a' },
+  { id: 'blue-plaid-shirt', name: 'Blue plaid shirt', slot: 'top', shape: 'longsleeve', color: '#2563eb', pattern: 'plaid' },
+  { id: 'grey-outdoor-tee', name: 'Grey "Outdoor Life" tee', slot: 'top', shape: 'tee', color: '#78716c', label: 'OUTDOOR' },
+  { id: 'navy-jumpsuit', name: 'Navy jumpsuit', slot: 'top', shape: 'dress', color: '#1e3a5f' },
+  { id: 'white-sunglasses', name: 'White sunglasses', slot: 'accessory', color: '#f5f5f4' },
+  { id: 'pink-camo-pants', name: 'Pink camo pants', slot: 'bottom', color: '#ec4899', pattern: 'camo', bottomStyle: 'pants' },
+  { id: 'red-pattern-top', name: 'Red patterned top', slot: 'top', shape: 'tee', color: '#e11d48', pattern: 'floral' },
+  { id: 'olive-leopard-sweater', name: 'Olive leopard-shoulder sweater', slot: 'top', shape: 'sweater', color: '#6b7c3f', pattern: 'leopard' },
+  { id: 'leopard-flipflops', name: 'Leopard flip-flops', slot: 'shoes', color: '#b45309', pattern: 'leopard' },
+  { id: 'orange-floral-shorts', name: 'Orange floral shorts', slot: 'bottom', color: '#fda4af', pattern: 'floral', bottomStyle: 'shorts' },
+  { id: 'cream-floral-blouse', name: 'Cream floral blouse', slot: 'top', shape: 'longsleeve', color: '#fef3c7', pattern: 'floral' },
+  { id: 'orange-vneck-tee', name: 'Orange V-neck tee', slot: 'top', shape: 'tee', color: '#f97316' },
+  { id: 'black-plaid-cardigan', name: 'Black cardigan + plaid scarf', slot: 'top', shape: 'cardigan', color: '#1c1917', pattern: 'plaid' },
+  { id: 'black-tie-belt', name: 'Black tie belt', slot: 'accessory', color: '#1c1917' },
+  { id: 'multicolor-floral-shorts', name: 'Multicolor floral shorts', slot: 'bottom', color: '#f9a8d4', pattern: 'floral', bottomStyle: 'shorts' },
+  { id: 'grey-bow-mesh-top', name: 'Grey bow mesh top', slot: 'top', shape: 'longsleeve', color: '#9ca3af', pattern: 'lace' },
+  { id: 'floral-puff-top', name: 'Floral puff-sleeve top', slot: 'top', shape: 'tee', color: '#fb7185', pattern: 'floral' },
+  { id: 'floral-flutter-top', name: 'Floral flutter top', slot: 'top', shape: 'tank', color: '#f472b6', pattern: 'floral' },
+  { id: 'olive-sleeveless-top', name: 'Olive sleeveless top', slot: 'top', shape: 'tank', color: '#6b7c3f' },
+  { id: 'black-platform-heels', name: 'Black platform heels', slot: 'shoes', color: '#1c1917' },
+  { id: 'gold-pendant-necklace', name: 'Gold pendant necklace', slot: 'accessory', color: '#d4af37' },
+  { id: 'medium-jeans', name: 'Medium-wash jeans', slot: 'bottom', color: '#3b6ea5', bottomStyle: 'pants' },
+  { id: 'round-gold-sunglasses', name: 'Round gold sunglasses', slot: 'accessory', color: '#365314' },
+  { id: 'leopard-tank', name: 'Leopard tank', slot: 'top', shape: 'tank', color: '#d6a35c', pattern: 'leopard' },
+  { id: 'checkerboard-tank', name: 'Checkerboard tank', slot: 'top', shape: 'tank', color: '#f5f5f4', pattern: 'checker' },
+  { id: 'orange-lanyard', name: 'Orange lanyard', slot: 'lanyard', color: '#f97316' },
+  { id: 'grey-backpack', name: 'Grey backpack', slot: 'accessory', color: '#57534e' },
+  { id: 'white-strapless-dress', name: 'White strapless dress', slot: 'top', shape: 'dress', color: '#f5f5f4' },
+  { id: 'brown-slouch-boots', name: 'Brown slouch boots', slot: 'shoes', color: '#92400e' },
+  { id: 'silver-teardrop-necklace', name: 'Silver teardrop necklace', slot: 'accessory', color: '#c0c0c0' },
+  { id: 'orange-floral-bell-top', name: 'Orange floral bell-sleeve top', slot: 'top', shape: 'longsleeve', color: '#fb923c', pattern: 'floral' },
+  { id: 'brown-belt', name: 'Brown belt', slot: 'accessory', color: '#92400e' },
+  { id: 'black-floral-cami', name: 'Black floral cami', slot: 'top', shape: 'tank', color: '#1c1917', pattern: 'floral' },
+  { id: 'white-floral-cami', name: 'White floral cami', slot: 'top', shape: 'tank', color: '#fff7ed', pattern: 'floral' },
+  { id: 'braided-belt', name: 'Braided brown belt', slot: 'accessory', color: '#78350f' },
+  { id: 'key-necklace', name: 'Key pendant necklace', slot: 'accessory', color: '#d4af37' },
+  { id: 'clear-crossbody-bag', name: 'Clear crossbody bag', slot: 'accessory', color: '#e7e5e4' },
+  { id: 'leopard-blouse', name: 'Leopard blouse', slot: 'top', shape: 'longsleeve', color: '#e7d7bd', pattern: 'leopard' },
+  { id: 'black-longsleeve', name: 'Black long-sleeve', slot: 'top', shape: 'longsleeve', color: '#1c1917' },
+  { id: 'peach-tee', name: 'Peach tee', slot: 'top', shape: 'tee', color: '#fdba9b' },
+  { id: 'black-lace-yoke-top', name: 'Black lace-yoke top', slot: 'top', shape: 'tee', color: '#27272a', pattern: 'lace' },
+  { id: 'teal-vneck-sweater', name: 'Teal V-neck sweater', slot: 'top', shape: 'sweater', color: '#2f6f6a' },
+  { id: 'orange-floral-blouse', name: 'Orange floral blouse', slot: 'top', shape: 'longsleeve', color: '#f59e0b', pattern: 'floral' },
+  { id: 'black-ribbed-vneck', name: 'Black ribbed V-neck', slot: 'top', shape: 'sweater', color: '#1c1917' },
+  { id: 'blue-vneck-longsleeve', name: 'Blue V-neck long-sleeve', slot: 'top', shape: 'longsleeve', color: '#3b6ea5' },
+  { id: 'pink-green-stripe-sweater', name: 'Pink/green stripe sweater', slot: 'top', shape: 'sweater', color: '#ec4899', pattern: 'stripes' },
+  { id: 'grey-moto-jacket', name: 'Grey moto jacket', slot: 'top', shape: 'longsleeve', color: '#57534e' },
+  { id: 'dark-jeans', name: 'Dark-wash jeans', slot: 'bottom', color: '#1e40af', bottomStyle: 'pants' },
+  { id: 'light-jeans', name: 'Light-wash jeans', slot: 'bottom', color: '#93c5fd', bottomStyle: 'pants' },
+  { id: 'grey-glasses', name: 'Grey glasses', slot: 'accessory', color: '#9ca3af' },
+  { id: 'galaxy-leggings', name: 'Galaxy leggings', slot: 'bottom', color: '#172554', pattern: 'galaxy', bottomStyle: 'pants' },
+  { id: 'green-tiedye-hoodie', name: 'Green tie-dye hoodie', slot: 'top', shape: 'hoodie', color: '#3f6212', pattern: 'camo' },
+  { id: 'santa-jacket', name: 'Santa jacket', slot: 'top', shape: 'longsleeve', color: '#dc2626', label: 'SANTA' },
+  { id: 'white-lace-skirt', name: 'White lace skirt', slot: 'bottom', color: '#f5f5f4', pattern: 'lace', bottomStyle: 'skirt' },
+  { id: 'tan-heeled-boots', name: 'Tan heeled boots', slot: 'shoes', color: '#b45309' },
+  { id: 'teal-cami', name: 'Teal cami', slot: 'top', shape: 'tank', color: '#0891b2' },
+  { id: 'queen-hoodie', name: 'QUEEN hoodie', slot: 'top', shape: 'hoodie', color: '#1c1917', label: 'QUEEN' },
+  { id: 'white-sneakers', name: 'White sneakers', slot: 'shoes', color: '#f5f5f4' },
+  { id: 'black-maxi-dress', name: 'Black maxi dress', slot: 'top', shape: 'dress', color: '#1c1917', pattern: 'floral' },
+  { id: 'navy-halter-dress', name: 'Navy halter dress', slot: 'top', shape: 'dress', color: '#1e3a5f' },
+  { id: 'green-lace-dress', name: 'Green lace dress', slot: 'top', shape: 'dress', color: '#059669', pattern: 'lace' },
+  { id: 'silver-knot-necklace', name: 'Silver knot necklace', slot: 'accessory', color: '#c0c0c0' },
+  { id: 'navy-87-tank', name: 'Navy "87" tank', slot: 'top', shape: 'tank', color: '#1e3a5f', label: '87' },
+  { id: 'cream-hobo-bag', name: 'Cream hobo bag', slot: 'accessory', color: '#fef3c7' },
+  { id: 'bad-habits-hoodie', name: 'BAD HABITS flame hoodie', slot: 'top', shape: 'hoodie', color: '#44403c', label: 'BAD HABITS' },
+  { id: 'gold-layered-necklace', name: 'Gold layered necklace', slot: 'accessory', color: '#d4af37' },
+  { id: 'teal-jumpsuit', name: 'Teal jumpsuit', slot: 'top', shape: 'dress', color: '#2f6f6a' },
+  { id: 'brown-aviator-sunglasses', name: 'Brown aviator sunglasses', slot: 'accessory', color: '#78350f' },
+  { id: 'round-dark-sunglasses', name: 'Round dark sunglasses', slot: 'accessory', color: '#1c1917' },
+  { id: 'cross-necklace', name: 'Cross necklace', slot: 'accessory', color: '#c0c0c0' },
+  { id: 'black-leggings', name: 'Black leggings', slot: 'bottom', color: '#1c1917', bottomStyle: 'pants' },
+  { id: 'black-cord-necklace', name: 'Black cord necklace', slot: 'accessory', color: '#1c1917' },
+  { id: 'heart-pendant-necklace', name: 'Heart pendant necklace', slot: 'accessory', color: '#c0c0c0' },
+  { id: 'rectangular-sunglasses', name: 'Rectangular sunglasses', slot: 'accessory', color: '#334155' },
 ];
 export const closetPiece = (id: string | null | undefined): ClosetPiece | undefined =>
   CLOSET_PIECES.find((p) => p.id === id);
@@ -153,6 +244,8 @@ export function randomLook(design: AvatarDesign = 'female'): AvatarLook {
     body: pick(['slim', 'regular', 'broad'] as const),
     closetTop: null,
     closetBottom: null,
+    closetAccessory: null,
+    closetShoes: null,
     lanyard: 'none',
     background: 'gradient',
   };
@@ -359,9 +452,14 @@ export const AvatarFigure: React.FC<{ look: AvatarLook; equipped?: string | null
   const closetTop = (equipped === 'jasons-shirt' || equipped === 'ambers-hoodie')
     ? undefined : closetPiece(look.closetTop);
   const leggings = look.closetBottom === 'geometric-leggings';
+  const closetBottom = closetPiece(look.closetBottom);
+  const closetAccessory = closetPiece(look.closetAccessory);
+  const closetShoes = closetPiece(look.closetShoes);
+  const bottomColor = closetBottom?.color ?? look.bottomColor;
+  const bottomStyle = closetBottom?.bottomStyle ?? look.bottomStyle;
   const topColor = equipped === 'jasons-shirt' ? '#dc2626' : equipped === 'ambers-hoodie' ? '#f01457' : closetTop?.color ?? look.topColor;
   const topStyle = equipped === 'ambers-hoodie' ? 'hoodie' : equipped === 'jasons-shirt' ? 'tee'
-    : closetTop ? (closetTop.shape === 'hoodie' ? 'hoodie' : closetTop.shape === 'tank' ? 'tank' : 'tee')
+    : closetTop ? (closetTop.shape === 'hoodie' ? 'hoodie' : closetTop.shape === 'tank' ? 'tank' : closetTop.shape === 'dress' ? 'dress' : 'tee')
     : look.topStyle;
   const longSleeve = closetTop?.shape === 'sweater' || closetTop?.shape === 'cardigan' || closetTop?.shape === 'longsleeve';
   return (
@@ -385,28 +483,37 @@ export const AvatarFigure: React.FC<{ look: AvatarLook; equipped?: string | null
             </g>
           ))}
         </>
-      ) : look.bottomStyle === 'skirt' || topStyle === 'dress' ? (
+      ) : bottomStyle === 'skirt' || topStyle === 'dress' ? (
         <>
-          <path d={`M${cx - hipW} 104 L${cx + hipW} 104 L${cx + hipW + 8} 132 L${cx - hipW - 8} 132 Z`} fill={topStyle === 'dress' ? topColor : look.bottomColor} />
+          <path d={`M${cx - hipW} 104 L${cx + hipW} 104 L${cx + hipW + 8} 132 L${cx - hipW - 8} 132 Z`} fill={topStyle === 'dress' ? topColor : bottomColor} />
           <rect x={cx - 13} y={132} width={9} height={28} fill={look.skin} />
           <rect x={cx + 4} y={132} width={9} height={28} fill={look.skin} />
         </>
-      ) : look.bottomStyle === 'shorts' ? (
+      ) : bottomStyle === 'shorts' ? (
         <>
-          <rect x={cx - hipW} y={104} width={hipW * 2} height={20} fill={look.bottomColor} />
+          <rect x={cx - hipW} y={104} width={hipW * 2} height={20} fill={bottomColor} />
           <rect x={cx - 14} y={124} width={10} height={36} fill={look.skin} />
           <rect x={cx + 4} y={124} width={10} height={36} fill={look.skin} />
         </>
       ) : (
         <>
-          <rect x={cx - hipW} y={100} width={hipW * 2} height={14} fill={look.bottomColor} />
-          <rect x={cx - 15} y={104} width={12} height={56} fill={look.bottomColor} />
-          <rect x={cx + 3} y={104} width={12} height={56} fill={look.bottomColor} />
+          <rect x={cx - hipW} y={100} width={hipW * 2} height={14} fill={bottomColor} />
+          <rect x={cx - 15} y={104} width={12} height={56} fill={bottomColor} />
+          <rect x={cx + 3} y={104} width={12} height={56} fill={bottomColor} />
         </>
       )}
-      {/* shoes */}
-      <rect x={cx - 16} y={158} width={14} height={6} rx={3} fill="#1c1917" />
-      <rect x={cx + 2} y={158} width={14} height={6} rx={3} fill="#1c1917" />
+      {/* shoes — closet pair if chosen */}
+      {closetShoes?.id.includes('boots') ? (
+        <g fill={closetShoes.color}>
+          <rect x={cx - 15} y={138} width={11} height={26} rx={3} /><rect x={cx + 4} y={138} width={11} height={26} rx={3} />
+        </g>
+      ) : (
+        <g fill={closetShoes?.color ?? '#1c1917'}>
+          <rect x={cx - 16} y={158} width={14} height={6} rx={3} />
+          <rect x={cx + 2} y={158} width={14} height={6} rx={3} />
+          {closetShoes?.id === 'black-platform-heels' && (<><rect x={cx - 16} y={160} width={4} height={8} /><rect x={cx + 12} y={160} width={4} height={8} /></>)}
+        </g>
+      )}
       {/* arms — sleeves cut to the design's shoulder */}
       <rect x={cx - torsoW - fit.sleeveW} y={60} width={fit.sleeveW} height={topStyle === 'tank' ? 44 : longSleeve ? 54 : 40} rx={4} fill={topStyle === 'tank' ? look.skin : topColor} transform={`rotate(6 ${cx - torsoW} 60)`} />
       <rect x={cx + torsoW} y={60} width={fit.sleeveW} height={topStyle === 'tank' ? 44 : longSleeve ? 54 : 40} rx={4} fill={topStyle === 'tank' ? look.skin : topColor} transform={`rotate(-6 ${cx + torsoW} 60)`} />
@@ -466,6 +573,25 @@ export const AvatarFigure: React.FC<{ look: AvatarLook; equipped?: string | null
           {[88, 98].map((y) => <circle key={y} cx={cx + waistW * 0.52} cy={y} r={1.8} fill="#44403c" />)}
         </>
       )}
+      {closetTop?.pattern && (
+        <g opacity={0.55}>
+          {closetTop.pattern === 'stripes' && [66, 80, 94].map((y) => <rect key={y} x={cx - waistW} y={y} width={waistW * 2} height={7} fill="#22c55e" />)}
+          {closetTop.pattern === 'checker' && [0,1,2,3].map((r) => [0,1,2,3,4].map((c) => (r + c) % 2 === 0 && <rect key={`${r}-${c}`} x={cx - waistW + c * waistW * 0.4} y={60 + r * 12} width={waistW * 0.4} height={12} fill="#1c1917" />))}
+          {closetTop.pattern === 'plaid' && (<>{[-0.6,-0.2,0.2,0.6].map((f) => <line key={f} x1={cx + waistW * f} y1={56} x2={cx + waistW * f} y2={108} stroke="#f5f5f4" strokeWidth={2} />)}{[68,84,100].map((y) => <line key={y} x1={cx - waistW} y1={y} x2={cx + waistW} y2={y} stroke="#f5f5f4" strokeWidth={2} />)}</>)}
+          {(closetTop.pattern === 'floral' || closetTop.pattern === 'leopard' || closetTop.pattern === 'camo' || closetTop.pattern === 'lace') &&
+            [[-14,68],[0,64],[14,70],[-8,82],[10,86],[-16,96],[2,98],[16,100]].map(([dx,y],i) => <circle key={i} cx={cx + dx} cy={y} r={closetTop.pattern === 'floral' ? 3.4 : 2.6} fill={closetTop.pattern === 'floral' ? '#fff7ed' : closetTop.pattern === 'lace' ? '#f5f5f4' : '#44403c'} />)}
+        </g>
+      )}
+      {closetBottom?.pattern && topStyle !== 'dress' && (
+        <g opacity={0.6}>
+          {[112,126,140,152].map((y,i) => <circle key={y} cx={cx + (i % 2 ? 9 : -9)} cy={y} r={3} fill={closetBottom.pattern === 'galaxy' ? '#5eead4' : '#fff7ed'} />)}
+          {[118,134,148].map((y,i) => <circle key={y} cx={cx + (i % 2 ? -9 : 9)} cy={y} r={2.4} fill={closetBottom.pattern === 'galaxy' ? '#f9a8d4' : '#44403c'} />)}
+        </g>
+      )}
+      {closetTop?.label && (
+        <text x={cx} y={88} textAnchor="middle" fontSize={closetTop.label.length > 6 ? 9 : 13} fontWeight="900"
+          fill={closetTop.id === 'bad-habits-hoodie' ? '#fb923c' : '#f5f5f4'}>{closetTop.label}</text>
+      )}
       {equipped === 'jasons-shirt' && <text x={cx} y={92} textAnchor="middle" fontSize={30 * fit.emblem} fontWeight="900" fill="#60d0f8">?</text>}
       {equipped === 'ambers-hoodie' && <text x={cx} y={84} textAnchor="middle" fontSize={22 * fit.emblem} fontWeight="900" fill="#ffffff">*</text>}
       {/* Leia's cape clasps at this design's shoulders */}
@@ -491,7 +617,7 @@ export const AvatarFigure: React.FC<{ look: AvatarLook; equipped?: string | null
       {(look.lanyard ?? 'none') !== 'none' && (
         <g>
           <path d={`M${cx - fit.neckW} 50 L${cx} 84 L${cx + fit.neckW} 50`} fill="none"
-            stroke={look.lanyard === 'yellow' ? '#facc15' : '#1c1917'} strokeWidth={3} strokeLinejoin="round" />
+            stroke={look.lanyard === 'yellow' ? '#facc15' : look.lanyard === 'orange' ? '#f97316' : '#1c1917'} strokeWidth={3} strokeLinejoin="round" />
           <rect x={cx - 6} y={84} width={12} height={15} rx={2} fill="#f5f5f4" stroke="#a8a29e" />
           <circle cx={cx} cy={89} r={2.6} fill="#f01457" />
           <line x1={cx - 3.5} y1={94.5} x2={cx + 3.5} y2={94.5} stroke="#a8a29e" strokeWidth={1.4} />
@@ -584,6 +710,36 @@ export const AvatarFigure: React.FC<{ look: AvatarLook; equipped?: string | null
           <text x={cx - 13} y={39} fontSize="17">★</text>
           <text x={cx + 1} y={39} fontSize="17">★</text>
         </g>
+      )}
+      {/* closet accessory: glasses / cap / jewelry / bag / belt */}
+      {closetAccessory && (closetAccessory.id.includes('sunglasses') || closetAccessory.id === 'grey-glasses') && (
+        <g stroke={closetAccessory.color} strokeWidth={2.4} fill="rgba(28,25,23,.55)">
+          <circle cx={cx - 7} cy={32} r={6.5} /><circle cx={cx + 7} cy={32} r={6.5} />
+          <line x1={cx - 1} y1={32} x2={cx + 1} y2={32} />
+        </g>
+      )}
+      {closetAccessory?.id === 'black-cap' && (
+        <g><path d={`M${cx - 17} 24 A17 15 0 0 1 ${cx + 17} 24 Z`} fill="#1c1917" /><rect x={cx + 8} y={22} width={20} height={5} rx={2.5} fill="#27272a" /></g>
+      )}
+      {closetAccessory?.id === 'hoop-earrings' && (
+        <g fill="none" stroke="#c0c0c0" strokeWidth={1.8}><circle cx={cx - 18} cy={40} r={5} /><circle cx={cx + 18} cy={40} r={5} /></g>
+      )}
+      {closetAccessory?.id.includes('necklace') && (
+        <g>
+          <path d={`M${cx - 9} 50 Q${cx} 72 ${cx + 9} 50`} fill="none" stroke={closetAccessory.color} strokeWidth={2} />
+          <circle cx={cx} cy={68} r={3} fill={closetAccessory.color} />
+          {closetAccessory.id === 'cross-necklace' && <text x={cx} y={76} textAnchor="middle" fontSize={10} fill={closetAccessory.color}>†</text>}
+          {closetAccessory.id === 'heart-pendant-necklace' && <text x={cx} y={76} textAnchor="middle" fontSize={9} fill="#c0c0c0">♥</text>}
+        </g>
+      )}
+      {closetAccessory && (closetAccessory.id.includes('bag') || closetAccessory.id === 'grey-backpack') && (
+        <g>
+          <path d={`M${cx + shoulderW} 62 L${cx + hipW + 8} 104`} stroke="#44403c" strokeWidth={3} />
+          <rect x={cx + hipW - 2} y={100} width={20} height={16} rx={4} fill={closetAccessory.color} stroke="#a8a29e" />
+        </g>
+      )}
+      {closetAccessory?.id.includes('belt') && (
+        <g><rect x={cx - waistW} y={102} width={waistW * 2} height={6} fill={closetAccessory.color} /><rect x={cx - 4} y={102} width={8} height={6} fill="none" stroke="#d4d4d8" strokeWidth={1.6} /></g>
       )}
     </svg>
   );
@@ -697,17 +853,24 @@ export const AvatarCreator: React.FC<{
             </div>
             <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
               {CLOSET_PIECES.map((piece) => {
+                const lanyardValue = piece.id === 'black-lanyard' ? 'black' : piece.id === 'orange-lanyard' ? 'orange' : 'yellow';
                 const active = piece.slot === 'top' ? draft.closetTop === piece.id
                   : piece.slot === 'bottom' ? draft.closetBottom === piece.id
-                  : (draft.lanyard ?? 'none') === (piece.id === 'black-lanyard' ? 'black' : 'yellow');
+                  : piece.slot === 'accessory' ? draft.closetAccessory === piece.id
+                  : piece.slot === 'shoes' ? draft.closetShoes === piece.id
+                  : (draft.lanyard ?? 'none') === lanyardValue;
                 const preview: AvatarLook = piece.slot === 'top' ? { ...draft, closetTop: piece.id }
                   : piece.slot === 'bottom' ? { ...draft, closetBottom: piece.id }
-                  : { ...draft, lanyard: piece.id === 'black-lanyard' ? 'black' : 'yellow' };
+                  : piece.slot === 'accessory' ? { ...draft, closetAccessory: piece.id }
+                  : piece.slot === 'shoes' ? { ...draft, closetShoes: piece.id }
+                  : { ...draft, lanyard: lanyardValue };
                 return (
                   <button key={piece.id} aria-pressed={active}
                     onClick={() => set(piece.slot === 'top' ? { closetTop: active ? null : piece.id }
                       : piece.slot === 'bottom' ? { closetBottom: active ? null : piece.id }
-                      : { lanyard: active ? 'none' : piece.id === 'black-lanyard' ? 'black' : 'yellow' })}
+                      : piece.slot === 'accessory' ? { closetAccessory: active ? null : piece.id }
+                      : piece.slot === 'shoes' ? { closetShoes: active ? null : piece.id }
+                      : { lanyard: active ? 'none' : lanyardValue })}
                     className={`flex flex-col items-center rounded-xl px-1 pt-1.5 pb-1 border-2 ${active ? 'border-[#f01457] bg-rose-50 dark:bg-rose-500/10' : 'border-transparent bg-stone-100 dark:bg-white/10'}`}>
                     <AvatarFigure look={preview} size={38} />
                     <span className="text-[9.5px] font-bold leading-tight text-center text-stone-700 dark:text-stone-200 mt-0.5">{piece.name}</span>
