@@ -274,6 +274,47 @@ export const CLOSET_PIECES: ClosetPiece[] = [
   { id: 'royal-blue-tee', name: 'Royal-blue tee', slot: 'top', shape: 'tee', color: '#1d4ed8', gender: 'female' },
   { id: 'blue-tank', name: 'Blue tank top', slot: 'top', shape: 'tank', color: '#2563eb', gender: 'female' },
   { id: 'grey-graphic-tee', name: 'Grey graphic tee', slot: 'top', shape: 'tee', color: '#78716c', gender: 'female' },
+  // Dec 22 2026 round 4: Amber's phone Google Photos search
+  // screenshots — Wardrobe Tops grid (Jason's), 'Isolate clothing'
+  // grid, 'Clothing' search grids. New distinct garments only;
+  // duplicates/children/face-only/underwear skipped (catalog-round4).
+  { id: 'blue-sweatshirt-men', name: 'Blue sweatshirt (men)', slot: 'top', shape: 'sweater', color: '#2563eb', gender: 'male' },
+  { id: 'feral-grandmas-tee-men', name: 'FERAL GRANDMAS SOCIAL CLUB tee (men)', slot: 'top', shape: 'tee', color: '#1c1917', label: 'FERAL GRANDMAS', gender: 'male' },
+  { id: 'satchel-richards-tee-men', name: 'Sunset "Satchel of Richards" tee (men)', slot: 'top', shape: 'tee', color: '#292524', pattern: 'stripes', label: 'SATCHEL', gender: 'male' },
+  { id: 'laughing-skeleton-tee-men', name: '"We both started laughing" skeleton tee (men)', slot: 'top', shape: 'tee', color: '#1c1917', label: 'LAUGHING', gender: 'male' },
+  { id: 'black-sleeve-text-hoodie-men', name: 'Black sleeve-text hoodie (men)', slot: 'top', shape: 'hoodie', color: '#1c1917', gender: 'male' },
+  { id: 'teal-striped-crop-top', name: 'Teal striped crop top', slot: 'top', shape: 'tee', color: '#2dd4bf', pattern: 'stripes', gender: 'female' },
+  { id: 'orange-grey-stripe-top', name: 'Orange/grey striped top', slot: 'top', shape: 'tee', color: '#f97316', pattern: 'stripes', gender: 'female' },
+  { id: 'pink-patterned-scoop-top', name: 'Pink patterned scoop top', slot: 'top', shape: 'tee', color: '#f9a8d4', pattern: 'floral', gender: 'female' },
+  { id: 'cream-crochet-sweater', name: 'Cream crochet sweater', slot: 'top', shape: 'sweater', color: '#fef3c7', pattern: 'lace', gender: 'female' },
+  { id: 'purple-graphic-tee', name: 'Purple graphic tee', slot: 'top', shape: 'tee', color: '#7e22ce', gender: 'female' },
+  { id: 'denim-shirt-women', name: 'Denim shirt (women)', slot: 'top', shape: 'longsleeve', color: '#3b6ea5', gender: 'female' },
+  { id: 'black-tank-women', name: 'Black tank (women)', slot: 'top', shape: 'tank', color: '#1c1917', gender: 'female' },
+  { id: 'pink-bikini-top', name: 'Pink bikini top', slot: 'top', shape: 'tank', color: '#ec4899', gender: 'female' },
+  { id: 'teal-scoop-top', name: 'Teal scoop top', slot: 'top', shape: 'tee', color: '#0d9488', gender: 'female' },
+  { id: 'teal-white-plaid-shirt', name: 'Teal/white plaid shirt', slot: 'top', shape: 'longsleeve', color: '#5eead4', pattern: 'plaid', gender: 'female' },
+  { id: 'pink-camo-cap', name: 'Pink camo cap', slot: 'accessory', color: '#ec4899', pattern: 'camo', gender: 'female' },
+  { id: 'red-graduation-gown', name: 'Red graduation gown', slot: 'top', shape: 'dress', color: '#dc2626', gender: 'female' },
+  { id: 'red-graduation-cap', name: 'Red graduation cap', slot: 'accessory', color: '#dc2626', gender: 'female' },
+  { id: 'white-offshoulder-laceup-top', name: 'White off-shoulder lace-up top', slot: 'top', shape: 'tee', color: '#ffffff', pattern: 'lace', gender: 'female' },
+  { id: 'pink-offshoulder-top', name: 'Pink off-shoulder top', slot: 'top', shape: 'tee', color: '#f472b6', gender: 'female' },
+  { id: 'argyle-vest-tee', name: 'Grey tee, green argyle vest print', slot: 'top', shape: 'tee', color: '#9ca3af', pattern: 'plaid', gender: 'female' },
+  { id: 'bright-blue-shirt-tie-men', name: 'Bright blue dress shirt + striped tie (men)', slot: 'top', shape: 'longsleeve', color: '#0284c7', pattern: 'stripes', gender: 'male' },
+  { id: 'sons-of-anarchy-tank', name: 'Sons of Anarchy tank', slot: 'top', shape: 'tank', color: '#1c1917', label: 'SOA', gender: 'female' },
+  { id: 'grey-crop-top', name: 'Grey crop top', slot: 'top', shape: 'tank', color: '#9ca3af', gender: 'female' },
+  { id: 'no-hole-too-deep-tee', name: '"No hole too deep" pink tee', slot: 'top', shape: 'tee', color: '#f472b6', label: 'TOO DEEP', gender: 'female' },
+  { id: 'black-text-tank', name: 'Black tank, white text', slot: 'top', shape: 'tank', color: '#111827', gender: 'female' },
+  { id: 'green-graphic-tee-women', name: 'Green graphic tee (women)', slot: 'top', shape: 'tee', color: '#16a34a', gender: 'female' },
+  // Round 4b (Amber: "Mine all photos"): 2015 personal/wedding
+  // batch — wedding dress/groom shirt already stocked (round 2 /
+  // round 4), guest duplicates skipped; distinct pieces only.
+  { id: 'pink-hoodie-women', name: 'Pink hoodie (women)', slot: 'top', shape: 'hoodie', color: '#ec4899', gender: 'female' },
+  { id: 'green-striped-sweater', name: 'Green striped sweater', slot: 'top', shape: 'sweater', color: '#15803d', pattern: 'stripes', gender: 'female' },
+  { id: 'navy-scrubs-top', name: 'Navy scrubs top', slot: 'top', shape: 'tee', color: '#1e3a5f', gender: 'female' },
+  { id: 'navy-white-stripe-tee', name: 'Navy/white striped tee', slot: 'top', shape: 'tee', color: '#1e3a5f', pattern: 'stripes', gender: 'female' },
+  { id: 'sequin-mask', name: 'Sequin face mask', slot: 'accessory', color: '#c0c0c0', pattern: 'galaxy', gender: 'female' },
+  { id: 'orange-button-shirt-men', name: 'Orange button shirt (men)', slot: 'top', shape: 'longsleeve', color: '#f97316', gender: 'male' },
+  { id: 'striped-polo-men', name: 'Blue/black striped polo (men)', slot: 'top', shape: 'tee', color: '#0284c7', pattern: 'stripes', gender: 'male' },
 ];
 export const closetPiece = (id: string | null | undefined): ClosetPiece | undefined =>
   CLOSET_PIECES.find((p) => p.id === id);
